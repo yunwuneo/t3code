@@ -757,7 +757,13 @@ const registerDevice = Effect.fn("remoteRegistration.registerDevice")(function* 
       appVersion: Constants.expoConfig?.version,
       ...(bundleId ? { bundleId } : {}),
       ...(Platform.OS === "ios"
-        ? { apsEnvironment: resolveApsEnvironment(Constants.expoConfig?.extra?.appVariant) }
+        ? {
+            apsEnvironment:
+              Constants.expoConfig?.extra?.iosApsEnvironment === "sandbox" ||
+              Constants.expoConfig?.extra?.iosApsEnvironment === "production"
+                ? Constants.expoConfig.extra.iosApsEnvironment
+                : resolveApsEnvironment(Constants.expoConfig?.extra?.appVariant),
+          }
         : {}),
       ...(pushTokenRegistration.pushToken ? { pushToken: pushTokenRegistration.pushToken } : {}),
       notificationsEnabled: pushTokenRegistration.notificationsEnabled,
