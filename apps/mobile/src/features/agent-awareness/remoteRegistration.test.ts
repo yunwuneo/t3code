@@ -38,6 +38,7 @@ import { makeRelayDeviceRegistrationRequest } from "./registrationPayload";
 import {
   __resetAgentAwarenessRemoteRegistrationForTest,
   agentAwarenessNotificationsReady,
+  armAgentAwarenessLiveActivityForLocalWork,
   getAgentAwarenessRegistrationStatus,
   refreshActiveLiveActivityRemoteRegistration,
   refreshAgentAwarenessRegistration,
@@ -1276,6 +1277,39 @@ describe("makeRelayDeviceRegistrationRequest", () => {
 
         expect(widgetMocks.start).not.toHaveBeenCalled();
       }),
+    );
+
+    it.effect(
+      "schedules a token registration retry when armed Live Activity has no push token yet",
+      () => {
+        vi.useFakeTimers();
+        const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
+        vi.mocked(loadPreferences).mockResolvedValue({ liveActivitiesEnabled: true });
+        const activity = {
+          getId: () => "armed-activity-1",
+          getPushToken: vi.fn(() => Promise.resolve(null)),
+          addPushTokenListener: vi.fn(() => ({ remove: vi.fn() })),
+        };
+        widgetMocks.start.mockReturnValueOnce(activity as never);
+        const relay = fakeRelay(() => Effect.succeed({ aggregate }));
+        setAgentAwarenessRelayTokenProvider(() => Promise.resolve("clerk-token"), "user-a");
+
+        return Effect.gen(function* () {
+          backgroundRuntime.pending.length = 0;
+          setTimeoutSpy.mockClear();
+
+          armAgentAwarenessLiveActivityForLocalWork({
+            environmentId: "env-1" as EnvironmentId,
+            threadTitle: "Thread 1",
+            projectTitle: "Project 1",
+          });
+          yield* Effect.promise(() => Promise.resolve());
+          yield* runBackgroundOperations();
+
+          expect(widgetMocks.start).toHaveBeenCalledTimes(1);
+          expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 15_000);
+        }).pipe(Effect.ensuring(Effect.sync(() => vi.useRealTimers())), Effect.provide(relay));
+      },
     );
   });
 });

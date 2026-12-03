@@ -2,6 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";
+import * as NodeHttp2 from "node:http2";
 import * as NodePath from "node:path";
 import * as NodeStream from "node:stream";
 
@@ -36,6 +37,8 @@ import * as HttpApiScalar from "effect/http-api/HttpApiScalar";
 import * as Etag from "effect/http/Etag";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -745,6 +748,213 @@ const layerNoopMobileTelemetry = Layer.succeed(MobileTelemetry.MobileTelemetry, 
   }),
 });
 
+const HTTP2_FORBIDDEN_HEADERS = new Set([
+  "connection",
+  "keep-alive",
+  "proxy-connection",
+  "transfer-encoding",
+  "upgrade",
+  "host",
+]);
+
+const HTTP2_SESSION_IDLE_TIMEOUT_MS = 60_000;
+
+// Apple APNs strictly requires HTTP/2 (ALPN h2); Node 20-24 global fetch defaults to HTTP/1.1 only.
+function makeNodeHttp2ClientLayer() {
+  return Layer.effect(
+    HttpClient.HttpClient,
+    Effect.acquireRelease(
+      Effect.sync(() => new Map<string, NodeHttp2.ClientHttp2Session>()),
+      (sessions) =>
+        Effect.sync(() => {
+          for (const session of sessions.values()) {
+            if (!session.destroyed) {
+              session.close();
+            }
+          }
+          sessions.clear();
+        }),
+    ).pipe(
+      Effect.map((sessions) => {
+        const evictSession = (origin: string, session: NodeHttp2.ClientHttp2Session) => {
+          if (sessions.get(origin) === session) {
+            sessions.delete(origin);
+          }
+        };
+
+        const dropSession = (origin: string, session: NodeHttp2.ClientHttp2Session) => {
+          evictSession(origin, session);
+          if (!session.destroyed) {
+            session.destroy();
+          }
+        };
+
+        const getSession = (origin: string): NodeHttp2.ClientHttp2Session => {
+          const existing = sessions.get(origin);
+          if (existing && !existing.closed && !existing.destroyed) {
+            return existing;
+          }
+          const session = NodeHttp2.connect(origin);
+          // Close idle sessions before NAT/APNs drops them half-open without FIN/GOAWAY.
+          session.setTimeout(HTTP2_SESSION_IDLE_TIMEOUT_MS, () => {
+            evictSession(origin, session);
+            if (!session.destroyed) {
+              session.close();
+            }
+          });
+          session.on("close", () => evictSession(origin, session));
+          session.on("goaway", () => {
+            evictSession(origin, session);
+            if (!session.destroyed) {
+              session.close();
+            }
+          });
+          session.on("error", () => {
+            evictSession(origin, session);
+          });
+          sessions.set(origin, session);
+          return session;
+        };
+
+        return HttpClient.make((request, url, signal) =>
+          Effect.tryPromise({
+            try: () =>
+              new Promise<Response>((resolve, reject) => {
+                if (signal.aborted) {
+                  reject(signal.reason ?? new Error("HTTP/2 request aborted"));
+                  return;
+                }
+
+                let bodyBytes: Uint8Array | undefined;
+                if (request.body._tag === "Uint8Array") {
+                  bodyBytes = request.body.body;
+                } else if (request.body._tag === "Raw") {
+                  if (typeof request.body.body === "string") {
+                    bodyBytes = Buffer.from(request.body.body, "utf8");
+                  } else if (request.body.body instanceof Uint8Array) {
+                    bodyBytes = request.body.body;
+                  }
+                }
+
+                const outgoingHeaders: NodeHttp2.OutgoingHttpHeaders = {
+                  ":method": request.method,
+                  ":path": `${url.pathname}${url.search}`,
+                };
+                for (const [key, value] of Object.entries(request.headers)) {
+                  const lower = key.toLowerCase();
+                  if (HTTP2_FORBIDDEN_HEADERS.has(lower)) continue;
+                  outgoingHeaders[lower] = value;
+                }
+                if (
+                  request.body._tag === "Uint8Array" &&
+                  request.body.contentType &&
+                  outgoingHeaders["content-type"] === undefined
+                ) {
+                  outgoingHeaders["content-type"] = request.body.contentType;
+                }
+
+                let session = getSession(url.origin);
+                let stream: NodeHttp2.ClientHttp2Stream;
+                try {
+                  stream = session.request(outgoingHeaders, {
+                    endStream: bodyBytes === undefined,
+                  });
+                } catch {
+                  dropSession(url.origin, session);
+                  session = getSession(url.origin);
+                  stream = session.request(outgoingHeaders, {
+                    endStream: bodyBytes === undefined,
+                  });
+                }
+
+                let settled = false;
+                let status = 500;
+                const responseHeaders = new Headers();
+                const chunks: Array<Buffer> = [];
+
+                const cleanup = () => {
+                  signal.removeEventListener("abort", onAbort);
+                  session.off("error", onSessionError);
+                  session.off("close", onSessionClose);
+                };
+                const fail = (cause: unknown) => {
+                  if (settled) return;
+                  settled = true;
+                  cleanup();
+                  dropSession(url.origin, session);
+                  reject(cause);
+                };
+                const onAbort = () => {
+                  if (!stream.closed && !stream.destroyed) {
+                    stream.close(NodeHttp2.constants.NGHTTP2_CANCEL);
+                  }
+                  fail(signal.reason ?? new Error("HTTP/2 request aborted"));
+                };
+                const onSessionError = (cause: Error) => {
+                  fail(cause);
+                };
+                const onSessionClose = () => {
+                  fail(new Error("HTTP/2 session closed before response completed"));
+                };
+
+                signal.addEventListener("abort", onAbort, { once: true });
+                session.once("error", onSessionError);
+                session.once("close", onSessionClose);
+
+                stream.on("response", (headers) => {
+                  const rawStatus = headers[":status"];
+                  const parsed = typeof rawStatus === "number" ? rawStatus : Number(rawStatus);
+                  if (Number.isInteger(parsed) && parsed >= 100 && parsed <= 599) {
+                    status = parsed;
+                  }
+                  for (const [key, value] of Object.entries(headers)) {
+                    if (key.startsWith(":") || value === undefined) continue;
+                    if (Array.isArray(value)) {
+                      for (const entry of value) {
+                        responseHeaders.append(key, entry);
+                      }
+                    } else {
+                      responseHeaders.set(key, String(value));
+                    }
+                  }
+                });
+
+                stream.on("data", (chunk: Buffer | string) => {
+                  chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+                });
+
+                stream.on("end", () => {
+                  if (settled) return;
+                  settled = true;
+                  cleanup();
+                  const body = status === 204 || status === 304 ? null : Buffer.concat(chunks);
+                  resolve(new Response(body, { status, headers: responseHeaders }));
+                });
+
+                stream.on("error", (cause) => fail(cause));
+                stream.on("aborted", () => fail(new Error("HTTP/2 stream aborted")));
+                stream.on("frameError", (type, code) =>
+                  fail(new Error(`HTTP/2 frame error (type=${type}, code=${code})`)),
+                );
+
+                if (bodyBytes !== undefined) {
+                  stream.end(bodyBytes);
+                }
+              }),
+            catch: (cause) =>
+              new HttpClientError.HttpClientError({
+                reason: new HttpClientError.TransportError({
+                  request,
+                  cause,
+                }),
+              }),
+          }).pipe(Effect.map((webResponse) => HttpClientResponse.fromWeb(request, webResponse))),
+        );
+      }),
+    ),
+  );
+}
+
 class RelayBootstrapError extends Schema.TaggedError<RelayBootstrapError>()("RelayBootstrapError", {
   message: Schema.String,
   cause: Schema.optional(Schema.Defect()),
@@ -1174,7 +1384,12 @@ const main = Effect.scoped(
           ),
         ),
       ),
-      Layer.provideMerge(ApnsClient.layer.pipe(Layer.provideMerge(ApnsProviderTokens.layer))),
+      Layer.provideMerge(
+        ApnsClient.layer.pipe(
+          Layer.provide(makeNodeHttp2ClientLayer()),
+          Layer.provideMerge(ApnsProviderTokens.layer),
+        ),
+      ),
       Layer.provideMerge(
         ApnsDeliveryQueue.layer.pipe(
           Layer.provide(

@@ -278,6 +278,8 @@ const config: ExpoConfig = {
     ],
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
+      // Set explicitly before reverse-ordered plugin mods so expo-widgets does not pin it to "development".
+      ...(!isIosPersonalTeamBuild ? { "aps-environment": iosApsMode } : {}),
     },
     infoPlist: {
       UISupportedInterfaceOrientations: [

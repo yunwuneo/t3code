@@ -552,7 +552,13 @@ function armAgentAwarenessLiveActivityForLocalWorkNow(input: {
       return;
     }
     runRegistrationInBackground(
-      registerLiveActivityPushToken({ activity }).pipe(Effect.asVoid),
+      registerLiveActivityPushToken({ activity }).pipe(
+        Effect.tap((registered) =>
+          registered ? Effect.void : Effect.sync(scheduleActiveLiveActivityRegistrationRetry),
+        ),
+        Effect.tapError(() => Effect.sync(scheduleActiveLiveActivityRegistrationRetry)),
+        Effect.asVoid,
+      ),
       "live activity arming after local task start failed",
     );
   } catch (error) {
@@ -975,7 +981,14 @@ function observeLiveActivityPushTokens(
   activity.addPushTokenListener((event) => {
     if (!event.pushToken) return;
     runRegistrationInBackground(
-      lock.withPermit(registerLiveActivityPushTokenValue({ activityPushToken: event.pushToken })),
+      lock
+        .withPermit(registerLiveActivityPushTokenValue({ activityPushToken: event.pushToken }))
+        .pipe(
+          Effect.tap((registered) =>
+            registered ? Effect.void : Effect.sync(scheduleActiveLiveActivityRegistrationRetry),
+          ),
+          Effect.tapError(() => Effect.sync(scheduleActiveLiveActivityRegistrationRetry)),
+        ),
       "live activity token listener registration failed",
     );
   });
