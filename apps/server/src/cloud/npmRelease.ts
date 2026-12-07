@@ -3,7 +3,14 @@ import {
   ServerNpmReleaseInput,
   type ServerNpmRelease,
 } from "@t3tools/contracts";
-import { npmReleaseDatabaseMigration } from "@t3tools/shared/cliRelease";
+import {
+  CLI_RELEASE_METADATA_FILE,
+  CLI_RELEASE_REPOSITORY,
+  cliReleaseChannelOf,
+  cliReleaseIndexPageUrl,
+  newestCliReleaseVersion,
+  npmReleaseDatabaseMigration,
+} from "@t3tools/shared/cliRelease";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
@@ -27,6 +34,13 @@ const decodeError = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ error: Schema.Struct({ code: Schema.String }) })),
 );
 const decodeInput = Schema.decodeUnknownEffect(ServerNpmReleaseInput);
+const decodeGithubReleaseIndex = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({ tag_name: Schema.String, draft: Schema.optionalKey(Schema.Boolean) }),
+    ),
+  ),
+);
 
 export class NpmRelease extends Context.Service<
   NpmRelease,
@@ -55,7 +69,46 @@ function toRelease(spec: string, json: string) {
   });
 }
 
-export const make = Effect.fn("NpmRelease.make")(function* () {
+const lookupGitHub = Effect.fn("NpmRelease.lookupGitHub")(function* (
+  http: HttpClient.HttpClient,
+  repository: string,
+  spec: string,
+) {
+  const unreachable = new ServerNpmReleaseError({
+    reason: "GitHub could not provide the T3 Code release metadata.",
+  });
+  return yield* Effect.gen(function* () {
+    let version = spec;
+    if (spec === "nightly") {
+      let nightly: string | undefined;
+      for (let page = 1; page <= 10; page++) {
+        const response = yield* http.get(cliReleaseIndexPageUrl(page, repository));
+        if (response.status !== 200) return yield* unreachable;
+        const releases = yield* decodeGithubReleaseIndex(yield* response.text);
+        nightly = newestCliReleaseVersion(releases, "nightly");
+        if (nightly !== undefined || releases.length < 100) break;
+      }
+      if (nightly === undefined) return null;
+      version = nightly;
+    }
+    const path = version === "latest" ? "latest/download" : `download/v${version}`;
+    const response = yield* http.get(
+      `https://github.com/${repository}/releases/${path}/${CLI_RELEASE_METADATA_FILE}`,
+    );
+    if (response.status === 404) return null;
+    if (response.status !== 200) return yield* unreachable;
+    const metadata = yield* toRelease(version, yield* response.text);
+    if (spec === "latest" && cliReleaseChannelOf(metadata.version) !== "stable") {
+      return yield* unreachable;
+    }
+    return metadata;
+  }).pipe(
+    Effect.timeout(Duration.seconds(15)),
+    Effect.mapError(() => unreachable),
+  );
+});
+
+export const make = Effect.fn("NpmRelease.make")(function* (repository = CLI_RELEASE_REPOSITORY) {
   const runner = yield* ProcessRunner.ProcessRunner;
   const http = yield* HttpClient.HttpClient;
   const lookupPublic = Effect.fn("NpmRelease.lookupPublic")(function* (spec: string) {
@@ -79,6 +132,9 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
     capacity: 32,
     timeToLive: Duration.minutes(1),
     lookup: Effect.fn("NpmRelease.lookup")(function* (spec: string) {
+      if (repository !== "pingdotgg/t3code") {
+        return yield* lookupGitHub(http, repository, spec);
+      }
       // Without npm there is no configured registry to honor, so use the public one.
       const npmPath = yield* resolveCommandPath("npm");
       if (npmPath === null) return yield* lookupPublic(spec);

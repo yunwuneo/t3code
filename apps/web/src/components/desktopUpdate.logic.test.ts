@@ -4,6 +4,8 @@ import type { DesktopUpdateState } from "@t3tools/contracts";
 import {
   getDesktopUpdateButtonTooltip,
   getDesktopUpdateActionError,
+  getDesktopUpdateReleaseHistoryUrl,
+  getDesktopUpdateReleaseUrl,
   installDesktopUpdate,
   resolveDesktopUpdateButtonAction,
 } from "./desktopUpdate.logic";
@@ -89,4 +91,13 @@ describe("desktop update button state", () => {
     };
     expect(resolveDesktopUpdateButtonAction(state)).toBe("download");
   });
+});
+
+it("uses the fork for update links when the configured repository is invalid", () => {
+  expect(getDesktopUpdateReleaseHistoryUrl("owner/repo/extra")).toBe(
+    "https://github.com/yunwuneo/t3code/releases",
+  );
+  expect(getDesktopUpdateReleaseUrl("1.2.3", "owner/repo/extra")).toBe(
+    "https://github.com/yunwuneo/t3code/releases/tag/v1.2.3",
+  );
 });

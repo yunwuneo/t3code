@@ -1302,7 +1302,7 @@ export function resolveMacPasskeySigningConfiguration(
   }
 
   return {
-    appId: DESKTOP_APP_ID,
+    appId: env.T3CODE_MACOS_APP_ID?.trim() || DESKTOP_APP_ID,
     teamId,
     rpDomains: uniqueRpDomains,
     provisioningProfilePath,
@@ -1999,7 +1999,7 @@ export const preflightMacDesktopBuild = Effect.fn("preflightMacDesktopBuild")(fu
       ),
       lipo:
         arch === "universal"
-          ? desktopBuildProbeSucceeds(ChildProcess.make("lipo", ["-version"]), "lipo")
+          ? desktopBuildProbeSucceeds(ChildProcess.make("xcrun", ["--find", "lipo"]), "lipo")
           : Effect.succeed(true),
     },
     { concurrency: "unbounded" },
@@ -2821,6 +2821,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   mockUpdateServerPort: number | undefined,
   macPasskeySigning:
     | {
+        readonly appId?: string;
         readonly entitlementsPath: string;
         readonly provisioningProfilePath: string;
       }
@@ -2828,9 +2829,24 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
 ) {
+  const macAppId =
+    platform === "mac"
+      ? (macPasskeySigning?.appId ??
+        Option.getOrUndefined(
+          yield* Config.String("T3CODE_MACOS_APP_ID").pipe(Config.option),
+        )?.trim())
+      : undefined;
   const buildConfig: Record<string, unknown> = {
-    afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
-    appId: DESKTOP_APP_ID,
+    // V8 compile caches differ per arch and fail @electron/universal's identical-SHA check.
+    ...(platform === "mac" && arch === "universal"
+      ? {}
+      : {
+          afterPack: (yield* Path.Path).join(
+            yield* RepoRoot,
+            "scripts/prepare-server-compile-cache.cjs",
+          ),
+        }),
+    appId: macAppId || DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
     artifactName: "T3-Code-${version}-${arch}.${ext}",
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
@@ -2940,6 +2956,12 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           role: "Viewer",
         },
       ],
+      ...(arch === "universal"
+        ? {
+            // Arch-qualified prebuilds for both Darwin targets coexist in both temp builds.
+            x64ArchFiles: "Contents/Resources/**/*{darwin,macos}[-_]{arm64,x64}*{,/**/*}",
+          }
+        : {}),
       ...(signed ? { sign: path.join(repoRoot, "scripts/sign-macos.ts") } : {}),
       ...(macPasskeySigning
         ? {
@@ -4118,6 +4140,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       options.mockUpdateServerPort,
       macPasskeySigning && macEntitlementsPath
         ? {
+            appId: macPasskeySigning.appId,
             entitlementsPath: macEntitlementsPath,
             provisioningProfilePath: macPasskeySigning.provisioningProfilePath,
           }

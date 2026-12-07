@@ -34,6 +34,7 @@ const makeService = Effect.fnUntraced(function* (
   run: ProcessRunner.ProcessRunner["Service"]["run"],
   publicRegistry: HttpClient.HttpClient = noPublicRegistry,
   npmInstalled = true,
+  repository = "pingdotgg/t3code",
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -41,7 +42,7 @@ const makeService = Effect.fnUntraced(function* (
   for (const name of ["npm", "npm.cmd"]) {
     yield* fs.writeFileString(path.join(npmBin, name), "", { mode: 0o755 });
   }
-  return yield* NpmRelease.make().pipe(
+  return yield* NpmRelease.make(repository).pipe(
     Effect.provideService(ProcessRunner.ProcessRunner, { run }),
     Effect.provideService(HttpClient.HttpClient, publicRegistry),
     Effect.provideService(HostProcess.Environment, {
@@ -149,6 +150,54 @@ it.effect("falls back to public npm only when npm is not installed", () =>
       "https://registry.npmjs.org/t3/9.9.9",
       "https://registry.npmjs.org/t3/latest",
     ]);
+  }),
+);
+
+it.effect("reads exact versions and release tracks from the fork's GitHub assets", () =>
+  Effect.gen(function* () {
+    const repo = "yunwuneo/t3code";
+    const releases = `https://github.com/${repo}/releases`;
+    const index = `https://api.github.com/repos/${repo}/releases?per_page=100&page=1`;
+    const stable = { version: "0.1.14", t3code: { databaseMigration: 42 } };
+    const nightly = { ...stable, version: "0.1.15-nightly.20261031.1" };
+    const service = yield* makeService(
+      () => Effect.die("fork releases must not query npm"),
+      HttpClient.make((request) => {
+        const responses = new Map([
+          [
+            index,
+            Response.json([
+              { tag_name: `v${stable.version}` },
+              { tag_name: `v${nightly.version}` },
+            ]),
+          ],
+          [`${releases}/latest/download/t3-release.json`, Response.json(stable)],
+          [`${releases}/download/v${stable.version}/t3-release.json`, Response.json(stable)],
+          [`${releases}/download/v${nightly.version}/t3-release.json`, Response.json(nightly)],
+        ]);
+        return Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            responses.get(request.url) ?? new Response(null, { status: 404 }),
+          ),
+        );
+      }),
+      true,
+      repo,
+    );
+    expect(yield* service.get({ spec: "latest" })).toEqual({
+      version: stable.version,
+      databaseMigration: 42,
+    });
+    expect(yield* service.get({ spec: stable.version })).toEqual({
+      version: stable.version,
+      databaseMigration: 42,
+    });
+    expect(yield* service.get({ spec: "nightly" })).toEqual({
+      version: nightly.version,
+      databaseMigration: 42,
+    });
+    expect(yield* service.get({ spec: "9.9.9" })).toBeNull();
   }),
 );
 
