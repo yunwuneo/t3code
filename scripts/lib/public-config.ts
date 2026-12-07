@@ -15,6 +15,8 @@ export interface T3CodePublicConfig {
   readonly relayClientOtlpTracesUrl: string | undefined;
   readonly relayClientOtlpTracesDataset: string | undefined;
   readonly relayClientOtlpTracesToken: string | undefined;
+  readonly teamUpdateToken: string | undefined;
+  readonly updateServerUrl: string | undefined;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -98,6 +100,19 @@ export function loadRepoEnv({
           VITE_RELAY_OTLP_TRACES_TOKEN: config.relayClientOtlpTracesToken,
         }
       : {}),
+    ...(config.teamUpdateToken
+      ? {
+          TEAM_UPDATE_TOKEN: config.teamUpdateToken,
+          T3CODE_TEAM_UPDATE_TOKEN: config.teamUpdateToken,
+          EXPO_PUBLIC_TEAM_UPDATE_TOKEN: config.teamUpdateToken,
+        }
+      : {}),
+    ...(config.updateServerUrl
+      ? {
+          T3CODE_UPDATE_SERVER_URL: config.updateServerUrl,
+          EXPO_PUBLIC_UPDATE_SERVER_URL: config.updateServerUrl,
+        }
+      : {}),
   };
 }
 
@@ -150,6 +165,17 @@ function resolvePublicConfig(...sources: readonly Environment[]): T3CodePublicCo
       sources,
       "T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN",
       "VITE_RELAY_OTLP_TRACES_TOKEN",
+    ),
+    teamUpdateToken: firstNonEmpty(
+      sources,
+      "TEAM_UPDATE_TOKEN",
+      "T3CODE_TEAM_UPDATE_TOKEN",
+      "EXPO_PUBLIC_TEAM_UPDATE_TOKEN",
+    ),
+    updateServerUrl: firstNonEmpty(
+      sources,
+      "T3CODE_UPDATE_SERVER_URL",
+      "EXPO_PUBLIC_UPDATE_SERVER_URL",
     ),
   };
 }

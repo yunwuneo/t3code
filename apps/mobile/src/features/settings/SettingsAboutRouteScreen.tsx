@@ -17,6 +17,11 @@ import {
   registerHiddenUpdateTap,
   runAppUpdateCheck,
 } from "../updates/app-updates";
+import {
+  checkFaynoSyncMobileUpdate,
+  installFaynoSyncMobileUpdate,
+  isFaynoSyncMobileUpdateConfigured,
+} from "../updates/fayno-updates";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -61,7 +66,9 @@ function AppSettingsSection() {
   const build = Application.nativeBuildVersion;
   const versionWithBuild = build ? `${version} (${build})` : version;
   const versionLabel = variantLabel ? `${versionWithBuild} · ${variantLabel}` : versionWithBuild;
-  const updateCheckAvailable = isAppUpdateCheckAvailable();
+  const expoUpdateAvailable = isAppUpdateCheckAvailable();
+  const faynoUpdateAvailable = isFaynoSyncMobileUpdateConfigured();
+  const updateCheckAvailable = expoUpdateAvailable || faynoUpdateAvailable;
   const busy =
     updateState === "checking" || updateState === "downloading" || updateState === "restarting";
 
@@ -69,19 +76,59 @@ function AppSettingsSection() {
     // disabled updates next render; the ref blocks same-frame double taps.
     if (updateInFlight.current) return;
     updateInFlight.current = true;
-    // Failures arrive through onFailure; the settled result only matters for unlocking.
-    await settlePromise(() =>
-      runAppUpdateCheck({
-        applyMode: "immediate",
-        onFailure: (message) => Dialog.alert(gt`Update failed`, message),
-        onStateChange: (state) =>
-          setCheckState({
-            state,
-            settledUntil: state === "current" ? Date.now() + 3000 : null,
-          }),
-      }),
-    );
-    updateInFlight.current = false;
+    try {
+      if (faynoUpdateAvailable) {
+        setCheckState({ state: "checking", settledUntil: null });
+        const nativeCheck = await settlePromise(() => checkFaynoSyncMobileUpdate({ version }));
+        if (nativeCheck._tag === "Success" && nativeCheck.value.updateAvailable) {
+          setCheckState({ state: "ready", settledUntil: null });
+          const update = nativeCheck.value;
+          Dialog.alert(
+            gt`Update available`,
+            update.changelog ?? gt`A newer version of T3 Code is available.`,
+            [
+              { style: "cancel", text: gt`Later` },
+              {
+                text: gt`Install Now`,
+                onPress: () => {
+                  setCheckState({ state: "downloading", settledUntil: null });
+                  void settlePromise(() => installFaynoSyncMobileUpdate(update)).then((result) => {
+                    if (result._tag === "Failure") {
+                      Dialog.alert(gt`Update failed`, String(result.cause));
+                    }
+                    setCheckState({ state: "idle", settledUntil: null });
+                  });
+                },
+              },
+            ],
+          );
+          return;
+        }
+        if (nativeCheck._tag === "Failure" && !expoUpdateAvailable) {
+          Dialog.alert(gt`Update failed`, gt`Could not check for updates.`);
+          setCheckState({ state: "idle", settledUntil: null });
+          return;
+        }
+        if (!expoUpdateAvailable) {
+          setCheckState({ state: "current", settledUntil: Date.now() + 3000 });
+          return;
+        }
+      }
+      // Failures arrive through onFailure; the settled result only matters for unlocking.
+      await settlePromise(() =>
+        runAppUpdateCheck({
+          applyMode: "immediate",
+          onFailure: (message) => Dialog.alert(gt`Update failed`, message),
+          onStateChange: (state) =>
+            setCheckState({
+              state,
+              settledUntil: state === "current" ? Date.now() + 3000 : null,
+            }),
+        }),
+      );
+    } finally {
+      updateInFlight.current = false;
+    }
   }
 
   function handleVersionPress() {

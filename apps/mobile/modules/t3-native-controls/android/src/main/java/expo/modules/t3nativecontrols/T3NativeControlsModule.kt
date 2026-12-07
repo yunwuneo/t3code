@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
@@ -18,6 +19,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.net.URI
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -51,6 +53,49 @@ class T3NativeControlsModule : Module() {
     }
 
     AsyncFunction("signDpop") { key: ByteArray, input: ByteArray -> T3DpopKeys.sign(key, input) }
+
+    AsyncFunction("sha256File").Coroutine { uri: String ->
+      withContext(Dispatchers.IO) {
+        val file = File(URI(uri)).canonicalFile
+        require(file.isFile) { "The file is no longer available." }
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+          val buffer = ByteArray(64 * 1024)
+          while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            digest.update(buffer, 0, read)
+          }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+      }
+    }
+
+    AsyncFunction("installApk") { uri: String ->
+      val activity = appContext.currentActivity ?: error("The app is not active.")
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
+        val settingsIntent = Intent(
+          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+          Uri.parse("package:${activity.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        activity.startActivity(settingsIntent)
+        return@AsyncFunction "permission_required"
+      }
+      val file = File(URI(uri)).canonicalFile
+      require(file.isFile) { "The APK file is no longer available." }
+      val contentUri = FileProvider.getUriForFile(
+        activity,
+        "${activity.packageName}.FileSystemFileProvider",
+        file
+      )
+      val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(contentUri, "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      activity.startActivity(intent)
+      "launched"
+    }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("openFile") { uri: String, mimeType: String, promise: Promise ->
       check(filePreviewPromise == null) { "A document viewer is already open." }

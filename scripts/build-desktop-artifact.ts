@@ -2737,6 +2737,22 @@ export function resolveDesktopRuntimeDependencies(
   );
 }
 
+export const resolveGenericPublishConfig = Effect.fn("resolveGenericPublishConfig")(function* (
+  updateChannel: "latest" | "nightly",
+) {
+  const rawUrl = Option.getOrUndefined(
+    yield* Config.String("T3CODE_DESKTOP_UPDATE_FEED_URL").pipe(Config.option),
+  )?.trim();
+  if (!rawUrl) return undefined;
+
+  return {
+    provider: "generic" as const,
+    url: rawUrl.replace(/\/+$/, ""),
+    // Explicit channel prevents electron-builder from deriving channel names from suffixes like -neo.
+    channel: updateChannel,
+  };
+});
+
 export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig")(function* (
   updateChannel: "latest" | "nightly",
 ) {
@@ -2893,7 +2909,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   // Missing publish config infers a GitHub feed from tokens; staging has no repository, so manifest generation would crash.
   buildConfig.publish = null;
   if (!isDesktopPreviewVersion(version)) {
-    const publishConfig = yield* resolveGitHubPublishConfig(updateChannel);
+    const publishConfig =
+      (yield* resolveGenericPublishConfig(updateChannel)) ??
+      (yield* resolveGitHubPublishConfig(updateChannel));
     if (publishConfig) {
       buildConfig.publish = [publishConfig];
     } else if (mockUpdates) {

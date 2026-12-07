@@ -743,6 +743,10 @@
     "./turnFoldReplies": {
       "types": "./src/turnFoldReplies.ts",
       "import": "./src/turnFoldReplies.ts"
+    },
+    "./faynoSync": {
+      "types": "./src/faynoSync.ts",
+      "import": "./src/faynoSync.ts"
     }
   },
   "scripts": {

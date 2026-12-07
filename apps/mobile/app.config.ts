@@ -312,6 +312,7 @@ const config: ExpoConfig = {
   android: {
     icon: variant.assets.appIcon,
     package: variant.androidPackage,
+    permissions: ["android.permission.REQUEST_INSTALL_PACKAGES"],
     ...(repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE
       ? { googleServicesFile: repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE }
       : {}),
@@ -493,6 +494,10 @@ const config: ExpoConfig = {
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     relay: {
       url: repoEnv.T3CODE_RELAY_URL ?? null,
+    },
+    faynoSync: {
+      serverUrl: repoEnv.EXPO_PUBLIC_UPDATE_SERVER_URL ?? "https://updates.neo7.cn",
+      teamUpdateToken: repoEnv.EXPO_PUBLIC_TEAM_UPDATE_TOKEN ?? null,
     },
     clerk: {
       publishableKey: repoEnv.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? null,

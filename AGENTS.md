@@ -145,41 +145,34 @@ Read the matching doc before changing code in that area; code review enforces th
 
 ## Internal release publishing (FaynoSync)
 
-When asked to build and publish a release (for macOS or any other platform), publish artifacts to the internal FaynoSync server using the Presigned URL direct-upload flow (avoiding proxy buffering for large binaries).
+All fork releases are built **locally** and published to the internal FaynoSync server (`https://updates.neo7.cn`) via `scripts/publish-faynosync.ts` (Presigned URL direct upload to Aliyun OSS). GitHub Actions fork release workflows are disabled.
 
 ### Configuration
 
 - **Server / Portal:** `https://updates.neo7.cn` (portal: `https://updates.neo7.cn/`)
-- **App name (`app_name`):** `t3code`
+- **App name (`app_name`):** `t3code` (`owner=admin`)
 - **Channel (`channel`):** `stable` (server also supports `beta`)
 - **Platform (`platform`):** `darwin` | `windows` | `linux` | `ios` | `android`
 - **Arch (`arch`):** `universal` | `arm64` | `amd64` (map `x64` build targets to `amd64` when calling FaynoSync; macOS defaults to `universal` unless another arch is requested)
-- **Updater (`updater`):** query `GET /platform/list` if unsure; currently `manual` (default) across all platforms
-- **Version (`version`):** read from `apps/desktop/package.json` (aligned with `apps/server/package.json` and `apps/web/package.json`; check `apps/mobile/app.config.ts` for mobile)
-- **Auth token (`FAYNOSYNC_TOKEN`):** read from environment variable `FAYNOSYNC_TOKEN`. If unset, request it via the secure `request_secret` tool (`delivery: "file"`). **Never** commit the token, write it into the repo, pass it in printed shell commands, or log token values / presigned URL query strings.
+- **Updater (`updater`):** query `GET /platform/list` if unsure; use `electron-builder` for macOS (`darwin`) so `latest-mac.yml` + `.zip`/`.blockmap`/`.dmg` are published together, and `manual` for platforms that only enable `manual`.
+- **Version (`version`):** read from `apps/desktop/package.json` (aligned with `apps/server/package.json`, `apps/web/package.json`, and `packages/contracts/package.json`; check `apps/mobile/app.config.ts` for mobile). Fork builds use a `-neo` suffix (e.g. `0.1.14-neo`); because FaynoSync only accepts numeric versions (`X.Y.Z` or `X.Y.Z.W`), `toFaynoSyncVersion` maps `<X.Y.Z>-neo` → `<X.Y.Z>.1` (override with `--fayno-version` on rebuilds) while keeping `<X.Y.Z>-neo` in the app and `latest-*.yml`.
+- **Update feed (`T3CODE_DESKTOP_UPDATE_FEED_URL`):** pass `T3CODE_DESKTOP_UPDATE_FEED_URL="https://updates.neo7.cn/artifacts/t3code-admin/stable/<platform>/<arch>"` when building desktop artifacts so `electron-builder` bakes `app-update.yml` (`provider: generic`, explicit `channel: latest` / `nightly`) and generates `latest-mac.yml` / `latest.yml` / `latest-linux*.yml`.
+- **Client read-only token (`TEAM_UPDATE_TOKEN`):** injected at build time from env / `.env.local` (never committed to Git); clients send it via `X-Update-Token` (never `Authorization`, avoiding 302 OSS header conflicts; never use `FAYNOSYNC_TOKEN` in clients).
+- **Publish auth token (`FAYNOSYNC_TOKEN`):** read from environment variable `FAYNOSYNC_TOKEN` (or `--token-file` via `request_secret` `delivery: "file"` when unset). **Never** commit any token, write it into the repo, pass it in printed shell commands, or log token values / presigned URL query strings.
 
 ### Procedure
 
-1. **Build release artifacts:**
-   - Ensure `$PWD/node_modules/.bin` (for `vp`) and `$HOME/.cargo/bin` (for `cargo`/`rustc`) are on `PATH`.
-   - **macOS (`darwin`):** `node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch universal` (requires Xcode CLT/`swiftc`/`lipo` and `rustup` targets `aarch64-apple-darwin` + `x86_64-apple-darwin`; pass `--arch arm64` or `--arch x64` when targeting a single arch). Local builds without a `Developer ID Application` cert and notarization env vars produce ad-hoc signed artifacts unless `--signed` is configured. Artifacts land in `release/`.
-   - **Other desktop platforms:** use `node scripts/build-desktop-artifact.ts` (`--platform win --target nsis --arch <x64|arm64>` or `--platform linux --target AppImage --arch <x64|arm64>`), or mobile release workflows (`docs/operations/fork-release.md`).
-   - Verify the produced artifact before upload (e.g. for macOS `universal` DMG, check `lipo -archs` reports `x86_64 arm64` for the main executable, `t3-resource-monitor`, and `t3-apple-speech`, `CFBundleShortVersionString` matches, and `codesign --verify --deep --strict` passes).
-   - Default artifact scope for `manual` updater is the primary installer (e.g. `.dmg` on macOS) unless `.zip`/`.blockmap` or updater manifests are explicitly requested.
+1. **Build release artifacts locally:**
+   - Ensure `$PWD/node_modules/.bin` (for `vp`) and `$HOME/.cargo/bin` (for `cargo`/`rustc`) are on `PATH`, and `TEAM_UPDATE_TOKEN` is available in env or `.env.local`.
+   - **macOS (`darwin`):** `T3CODE_DESKTOP_UPDATE_FEED_URL="https://updates.neo7.cn/artifacts/t3code-admin/stable/darwin/universal" node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch universal` (requires Xcode CLT/`swiftc`/`lipo` and `rustup` targets `aarch64-apple-darwin` + `x86_64-apple-darwin`). Artifacts land in `release/`.
+   - **Other desktop platforms:** `node scripts/build-desktop-artifact.ts --platform <win|linux> --target <nsis|AppImage> --arch <x64|arm64>` with the matching `T3CODE_DESKTOP_UPDATE_FEED_URL`.
+   - Verify the produced artifact before upload (`lipo -archs`, `CFBundleShortVersionString`, `Contents/Resources/app-update.yml`, `codesign --verify --deep --strict`).
 2. **Prepare Chinese changelog:**
-   - Summarize changes into concise Chinese markdown from git commits since the latest git tag (or since the previous `chore(release): prepare v<prev>` commit if no tags exist), noting both local fork customizations and upstream highlights.
-3. **Upload via Presigned URL** (`Authorization: Bearer $FAYNOSYNC_TOKEN`; or use `faynoSync-cli --presigned` if installed):
-   - Compute `md5` (required by OSS signature), `sha256`, `sha512`, and exact byte `length` once from the final unchanged artifact.
-   - **Init:** `POST https://updates.neo7.cn/upload/init` as `multipart/form-data`:
-     - `data`: JSON string `{"app_name":"t3code","version":"<ver>","channel":"stable","platform":"<platform>","arch":"<arch>","updater":"manual","publish":true,"changelog":"<md>"}`
-     - `files`: JSON array string `[{"name":"<filename>","md5":"<hex>","sha256":"<hex>","sha512":"<hex>","length":<bytes>}]`
-     - Attach updater feed files inline via `file=@<path>` only when using an updater that expects them (`electron-builder` `*.yml`, `sparkle` `appcast*.xml`, `velopack` `releases.<channel>.json`, `squirrel_windows` `RELEASES`); `manual` sends none.
-   - **Direct PUT:** Stream each file directly to its returned presigned `url` with `PUT` and the exact returned `headers` verbatim (e.g. `Content-Length`, `Content-Md5`); do **not** add the FaynoSync `Authorization` header to the OSS `PUT`.
-   - **Complete:** `POST https://updates.neo7.cn/upload/complete` with `Content-Type: application/json` and body `{"upload_id":"<upload_id>"}`.
-   - For multi-platform releases of the same version, run one `init` → `PUT` → `complete` per platform/arch using the same `version` and `channel` (the first `complete` creates the version and records `changelog`/`publish`; subsequent ones attach artifacts).
+   - Summarize changes into concise Chinese markdown from git commits since the latest git tag (or previous `chore(release): prepare v<prev>` commit).
+3. **Upload via `scripts/publish-faynosync.ts`** (Presigned URL: `POST /upload/init` → direct `PUT` to Aliyun OSS → `POST /upload/complete` → `GET /search?app_name=t3code` self-check):
+   - `node scripts/publish-faynosync.ts --platform <platform> --arch <arch> --updater <electron-builder|manual> --changelog-file <path>` (pass `--token-file <secret-file>` when `FAYNOSYNC_TOKEN` is not in env).
 4. **Verify and report:**
-   - Call `GET https://updates.neo7.cn/search?app_name=t3code` (with Bearer token) to confirm the version, channel, platform/arch, `Published: true`, changelog, and artifact link.
-   - Run a `HEAD` request against the returned artifact `link` with `Authorization: Bearer $FAYNOSYNC_TOKEN` (`redirect: "manual"` → `HTTP 302`), then send an unauthenticated `HEAD` to the redirected OSS `Location` (never forward the Bearer token or log presigned query params) to verify `HTTP 200`, `Content-Length`, and `ETag` (MD5) match the uploaded file.
+   - Confirm `GET https://updates.neo7.cn/search?app_name=t3code` shows `Published: true` and verify the artifact `HEAD`/`GET` (with `X-Update-Token` → `302` → OSS `200`/`206`).
    - Report the published version, platform/arch, uploaded files with hashes/sizes, verification result, and download portal `https://updates.neo7.cn/`.
 
 ## Taste

@@ -46,6 +46,14 @@ import {
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import {
+  buildFaynoSyncCheckVersionUrl,
+  DEFAULT_FAYNOSYNC_URL,
+  FAYNOSYNC_UPDATE_TOKEN_HEADER,
+  resolveFaynoSyncFeedDirectory,
+  toFaynoSyncArch,
+  toFaynoSyncPlatform,
+} from "@t3tools/shared/faynoSync";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import {
   createInitialDesktopUpdateState,
@@ -68,6 +76,38 @@ const AUTO_UPDATE_STARTUP_DELAY = "15 seconds";
 const AUTO_UPDATE_POLL_INTERVAL = "1 hour";
 const AUTO_UPDATE_RETRY_DELAY = "2 minutes";
 const UPDATE_CHECK_WAIT = Duration.seconds(90);
+
+declare const __T3CODE_BUILD_TEAM_UPDATE_TOKEN__: string | undefined;
+declare const __T3CODE_BUILD_UPDATE_SERVER_URL__: string | undefined;
+
+const BUILD_TEAM_UPDATE_TOKEN =
+  typeof __T3CODE_BUILD_TEAM_UPDATE_TOKEN__ === "undefined"
+    ? ""
+    : __T3CODE_BUILD_TEAM_UPDATE_TOKEN__.trim();
+const BUILD_UPDATE_SERVER_URL =
+  typeof __T3CODE_BUILD_UPDATE_SERVER_URL__ === "undefined"
+    ? ""
+    : __T3CODE_BUILD_UPDATE_SERVER_URL__.trim();
+
+function matchFaynoSyncOrigin(feedUrl: string, serverUrl: string): Option.Option<string> {
+  try {
+    const feedOrigin = new URL(feedUrl).origin;
+    const serverOrigin = new URL(serverUrl).origin;
+    return feedOrigin === serverOrigin ? Option.some(serverOrigin) : Option.none();
+  } catch {
+    return Option.none();
+  }
+}
+
+function probeFaynoSyncCheckVersion(url: string, teamUpdateToken: string): Promise<Response> {
+  // @effect-diagnostics-next-line globalFetch:off -- FaynoSync checkVersion requires redirect: "manual" to read Location.
+  return fetch(url, {
+    method: "GET",
+    ...(teamUpdateToken ? { headers: { [FAYNOSYNC_UPDATE_TOKEN_HEADER]: teamUpdateToken } } : {}),
+    redirect: "manual",
+    signal: AbortSignal.timeout(15_000),
+  });
+}
 
 type UpdateAction = "check" | "download" | "install" | "install-recovery" | "channel";
 
@@ -240,7 +280,7 @@ function redactMessage(message: string): string {
     .replace(/\b(?:https?|file):\/\/[^\s"'<>]+/gi, "[redacted URL]")
     .replace(/\b(?:Bearer|Basic)\s+[^\s,;]+/gi, "[redacted credential]")
     .replace(
-      /\b(?:authorization|proxy-authorization|cookie|set-cookie)\s*[:=].*$/gi,
+      /\b(?:authorization|proxy-authorization|x-update-token|cookie|set-cookie)\s*[:=].*$/gi,
       "[redacted header]",
     )
     .replace(
@@ -596,9 +636,73 @@ export const make = Effect.gen(function* () {
   });
 
   // The flag is shared updater state, so callers flip it only while holding a reservation.
+  const resolveFaynoSyncOrigin = Effect.fn("desktop.updates.resolveFaynoSyncOrigin")(function* () {
+    if (mockUpdates || policy.feedUrl !== undefined) return Option.none<string>();
+    const yml = yield* Ref.get(appUpdateYmlConfigRef);
+    if (Option.isNone(yml) || yml.value.provider !== "generic" || !yml.value.url) {
+      return Option.none<string>();
+    }
+    const configuredServer = Option.getOrElse(
+      config.updateServerUrl,
+      () => BUILD_UPDATE_SERVER_URL || DEFAULT_FAYNOSYNC_URL,
+    );
+    return matchFaynoSyncOrigin(yml.value.url, configuredServer);
+  });
+
+  const resolvedTeamUpdateToken = Option.getOrElse(
+    config.teamUpdateToken,
+    () => BUILD_TEAM_UPDATE_TOKEN,
+  );
+
   const runUpdaterCheck = Effect.fn("desktop.updates.runUpdaterCheck")(function* (
     allowDowngrade: boolean,
   ) {
+    const faynoOrigin = yield* resolveFaynoSyncOrigin();
+    if (Option.isSome(faynoOrigin)) {
+      const currentState = yield* Ref.get(updateStateRef);
+      const checkUrl = buildFaynoSyncCheckVersionUrl({
+        serverUrl: faynoOrigin.value,
+        version: allowDowngrade ? "0.0.0" : environment.appVersion,
+        channel: currentState.channel === "nightly" ? "beta" : "stable",
+        platform: toFaynoSyncPlatform(environment.platform),
+        arch:
+          environment.platform === "darwin"
+            ? "universal"
+            : toFaynoSyncArch(environment.runtimeInfo.appArch),
+        updater: "electron-builder",
+      });
+      const response = yield* Effect.tryPromise({
+        try: () => probeFaynoSyncCheckVersion(checkUrl, resolvedTeamUpdateToken),
+        catch: (cause) =>
+          new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+            channel: currentState.channel,
+            cause,
+          }),
+      });
+      if (response.status === 204) {
+        const checkedAt = yield* currentIsoTimestamp;
+        yield* updateState((current) => reduceDesktopUpdateStateOnNoUpdate(current, checkedAt));
+        return;
+      }
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        const feedDir = location
+          ? resolveFaynoSyncFeedDirectory(location, faynoOrigin.value)
+          : null;
+        if (feedDir) {
+          yield* electronUpdater.setFeedURL({
+            provider: "generic",
+            url: feedDir,
+          } as ElectronUpdater.ElectronUpdaterFeedUrl);
+        }
+      } else if (!response.ok) {
+        return yield* new ElectronUpdater.ElectronUpdaterCheckForUpdatesError({
+          channel: currentState.channel,
+          cause: new Error(`FaynoSync checkVersion returned HTTP ${String(response.status)}`),
+        });
+      }
+    }
+
     const restoreDowngrade = yield* electronUpdater.allowDowngrade;
     if (allowDowngrade) yield* electronUpdater.setAllowDowngrade(true);
     return yield* electronUpdater.checkForUpdates.pipe(
@@ -1421,6 +1525,11 @@ export const make = Effect.gen(function* () {
 
       yield* electronUpdater.setAutoDownload(false);
       yield* electronUpdater.setAutoInstallOnAppQuit(false);
+      if (resolvedTeamUpdateToken && !mockUpdates && policy.feedUrl === undefined) {
+        yield* electronUpdater.setRequestHeaders({
+          [FAYNOSYNC_UPDATE_TOKEN_HEADER]: resolvedTeamUpdateToken,
+        });
+      }
       yield* applyAutoUpdaterChannel(settings.updateChannel);
       yield* electronUpdater.setDisableDifferentialDownload(
         isArm64HostRunningIntelBuild(environment.runtimeInfo),

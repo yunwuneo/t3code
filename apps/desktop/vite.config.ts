@@ -25,6 +25,10 @@ const publicConfigDefine = {
   __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(
     repoEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() ?? "",
   ),
+  __T3CODE_BUILD_TEAM_UPDATE_TOKEN__: JSON.stringify(repoEnv.TEAM_UPDATE_TOKEN?.trim() ?? ""),
+  __T3CODE_BUILD_UPDATE_SERVER_URL__: JSON.stringify(
+    repoEnv.T3CODE_UPDATE_SERVER_URL?.trim() ?? "",
+  ),
 };
 
 const PAGE_WORLD_MODULE = /[\\/]src[\\/]preview[\\/]PageWorld\.ts$/;
