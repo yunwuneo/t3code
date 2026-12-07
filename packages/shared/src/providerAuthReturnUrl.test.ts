@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";
 import { providerAuthReturnUrl } from "./providerAuthReturnUrl.ts";
 
 describe("provider auth return destinations", () => {
@@ -9,6 +10,16 @@ describe("provider auth return destinations", () => {
     expect(
       providerAuthReturnUrl(`${scheme}://app/settings/providers?instanceId=work&code=secret`),
     ).toBe(`${scheme}://app/settings/providers?instanceId=work`);
+  });
+  it("accepts the configured hosted app origin", () => {
+    expect(
+      providerAuthReturnUrl(`${DEFAULT_HOSTED_APP_URL}/welcome?code=secret#agents:machine-id`),
+    ).toBe(`${DEFAULT_HOSTED_APP_URL}/welcome#agents:machine-id`);
+    expect(
+      providerAuthReturnUrl(
+        `${DEFAULT_HOSTED_APP_URL}/settings/providers?instanceId=work&code=secret`,
+      ),
+    ).toBe(`${DEFAULT_HOSTED_APP_URL}/settings/providers?instanceId=work`);
   });
   it.each([
     "t3code://attacker/welcome",

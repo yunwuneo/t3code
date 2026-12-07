@@ -1,4 +1,7 @@
+import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";
 import { isLoopbackHost } from "./preview.ts";
+
+const DEFAULT_HOSTED_APP_ORIGIN = new URL(DEFAULT_HOSTED_APP_URL).origin;
 
 export function providerAuthReturnUrl(value: string | undefined): string | undefined {
   if (!value) return undefined;
@@ -7,7 +10,7 @@ export function providerAuthReturnUrl(value: string | undefined): string | undef
     const desktop = ["t3code:", "t3code-dev:"].includes(url.protocol) && url.host === "app";
     const web =
       ["http:", "https:"].includes(url.protocol) &&
-      (isLoopbackHost(url.hostname) || url.origin === "https://app.t3.codes");
+      (isLoopbackHost(url.hostname) || url.origin === DEFAULT_HOSTED_APP_ORIGIN);
     if (
       url.username ||
       url.password ||
