@@ -1,6 +1,6 @@
 {
   "name": "@t3tools/contracts",
-  "version": "0.1.14-neo.2",
+  "version": "0.1.15-neo.1",
   "private": true,
   "files": [
     "dist"
