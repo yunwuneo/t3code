@@ -93,6 +93,7 @@ import {
   completeLegacyLocalStorage,
   takeLegacyLocalStorage,
 } from "./methods/legacyLocalStorage.ts";
+import { getConnectConfig, setConnectConfig } from "./methods/connectConfig.ts";
 import { getWslState, setWslBackendEnabled, setWslDistro, setWslOnly } from "./methods/wsl.ts";
 import {
   getCliCommandState,
@@ -113,6 +114,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handleSync(takeLegacyLocalStorage);
   yield* ipc.handle(completeLegacyLocalStorage);
   yield* ipc.handleSync(getAppBranding);
+  yield* ipc.handleSync(getConnectConfig);
+  yield* ipc.handle(setConnectConfig);
   yield* ipc.handleSync(isCustomFrontend);
   yield* ipc.handle(restoreBundledFrontend);
   yield* ipc.handle(chooseCustomFrontend);

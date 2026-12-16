@@ -1,6 +1,8 @@
 import {
+  DesktopConnectConfigSchema,
   DesktopServerExposureModeSchema,
   DesktopUpdateChannelSchema,
+  type DesktopConnectConfig,
   type DesktopServerExposureMode,
   type DesktopUpdateChannel,
 } from "@t3tools/contracts";
@@ -34,6 +36,7 @@ const CustomFrontend = Schema.Union([
 export type CustomFrontend = typeof CustomFrontend.Type;
 
 export interface DesktopSettings {
+  readonly connectConfig: DesktopConnectConfig | null;
   readonly customFrontend: CustomFrontend | null;
   readonly localEnvironmentEnabled: boolean;
   readonly linuxPasswordStore: LinuxPasswordStorePreference;
@@ -76,6 +79,7 @@ export const DEFAULT_MAIN_WINDOW_SIZE = {
 } as const;
 
 export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
+  connectConfig: null,
   customFrontend: null,
   localEnvironmentEnabled: true,
   linuxPasswordStore: DEFAULT_LINUX_PASSWORD_STORE,
@@ -104,6 +108,7 @@ const optionalReadableKey = <S extends Schema.Top>(schema: S) =>
   Schema.optionalKey(schema.pipe(Schema.catchDecoding(() => Effect.succeedNone)));
 
 const DesktopSettingsDocument = Schema.Struct({
+  connectConfig: optionalReadableKey(Schema.NullOr(DesktopConnectConfigSchema)),
   customFrontend: optionalReadableKey(CustomFrontend),
   localEnvironmentEnabled: optionalReadableKey(Schema.Boolean),
   linuxPasswordStore: optionalReadableKey(Schema.Unknown),
@@ -162,6 +167,9 @@ export class DesktopAppSettings extends Context.Service<
   {
     readonly load: Effect.Effect<DesktopSettings>;
     readonly get: Effect.Effect<DesktopSettings>;
+    readonly setConnectConfig: (
+      config: DesktopConnectConfig | null,
+    ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
     readonly setCustomFrontend: (
       frontend: CustomFrontend | null,
     ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
@@ -220,6 +228,37 @@ export function normalizeMainWindowBounds(value: unknown): DesktopWindowBounds |
   return Option.getOrNull(decodeDesktopWindowBounds(value));
 }
 
+function normalizeConnectConfig(
+  value: DesktopConnectConfig | null | undefined,
+): DesktopConnectConfig | null {
+  if (!value) return null;
+  const clerkPublishableKey = value.clerkPublishableKey.trim();
+  const clerkJwtTemplate = value.clerkJwtTemplate.trim();
+  const relayUrl = value.relayUrl.trim();
+  const hostedAppUrl = value.hostedAppUrl?.trim();
+  if (!clerkPublishableKey && !clerkJwtTemplate && !relayUrl && !hostedAppUrl) return null;
+  return {
+    clerkPublishableKey,
+    clerkJwtTemplate,
+    relayUrl,
+    ...(hostedAppUrl ? { hostedAppUrl } : {}),
+  };
+}
+
+function connectConfigEquals(
+  left: DesktopConnectConfig | null,
+  right: DesktopConnectConfig | null,
+): boolean {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  return (
+    left.clerkPublishableKey === right.clerkPublishableKey &&
+    left.clerkJwtTemplate === right.clerkJwtTemplate &&
+    left.relayUrl === right.relayUrl &&
+    (left.hostedAppUrl ?? "") === (right.hostedAppUrl ?? "")
+  );
+}
+
 function normalizeDesktopSettingsDocument(
   parsed: DesktopSettingsDocument,
   appVersion: string,
@@ -237,6 +276,7 @@ function normalizeDesktopSettingsDocument(
     (parsed.wslBackendEnabled === undefined && parsed.wslMode === "wsl");
 
   return {
+    connectConfig: normalizeConnectConfig(parsed.connectConfig),
     customFrontend: parsed.customFrontend ?? null,
     localEnvironmentEnabled: parsed.localEnvironmentEnabled !== false,
     linuxPasswordStore: normalizeLinuxPasswordStorePreference(parsed.linuxPasswordStore),
@@ -262,6 +302,7 @@ function toDesktopSettingsDocument(
 ): DesktopSettingsDocument {
   const document: Mutable<DesktopSettingsDocument> = {};
 
+  if (settings.connectConfig) document.connectConfig = settings.connectConfig;
   if (settings.customFrontend) document.customFrontend = settings.customFrontend;
   if (settings.localEnvironmentEnabled !== defaults.localEnvironmentEnabled) {
     document.localEnvironmentEnabled = settings.localEnvironmentEnabled;
@@ -608,6 +649,14 @@ export const make = Effect.gen(function* () {
 
       return yield* persist((settings) => setWslOnly(settings, enabled));
     }),
+    setConnectConfig: Effect.fn("desktop.settings.setConnectConfig")((config) => {
+      const normalized = normalizeConnectConfig(config);
+      return persist((settings) =>
+        connectConfigEquals(settings.connectConfig, normalized)
+          ? settings
+          : { ...settings, connectConfig: normalized },
+      );
+    }),
     setCustomFrontend: Effect.fn("desktop.settings.setCustomFrontend")((customFrontend) =>
       persist((settings) => ({ ...settings, customFrontend })),
     ),
@@ -675,6 +724,14 @@ export const layerTest = (initialSettings: DesktopSettings = DEFAULT_DESKTOP_SET
         }),
         setWslOnly: Effect.fn("DesktopAppSettings.setWslOnly")(function (enabled) {
           return update((settings) => setWslOnly(settings, enabled));
+        }),
+        setConnectConfig: Effect.fn("DesktopAppSettings.setConnectConfig")((config) => {
+          const normalized = normalizeConnectConfig(config);
+          return update((settings) =>
+            connectConfigEquals(settings.connectConfig, normalized)
+              ? settings
+              : { ...settings, connectConfig: normalized },
+          );
         }),
         setCustomFrontend: Effect.fn("DesktopAppSettings.setCustomFrontend")((customFrontend) =>
           update((settings) => ({ ...settings, customFrontend })),

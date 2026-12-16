@@ -10,8 +10,25 @@ export interface HostedPairingRequest {
 
 export type HostedAppChannel = "latest" | "nightly";
 
+function runtimeHostedAppUrl(): string {
+  if (typeof window === "undefined") return "";
+  const desktopHosted = window.desktopBridge?.connectConfig?.hostedAppUrl?.trim();
+  if (desktopHosted) return desktopHosted;
+  if (window.desktopBridge !== undefined) return "";
+  try {
+    const raw = window.localStorage.getItem("t3code.runtimeCloudConfig");
+    if (!raw) return "";
+    const parsed = JSON.parse(raw) as { hostedAppUrl?: unknown } | null;
+    return typeof parsed?.hostedAppUrl === "string" ? parsed.hostedAppUrl.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
 export function configuredHostedAppUrl(): string {
-  return import.meta.env.VITE_HOSTED_APP_URL?.trim() || DEFAULT_HOSTED_APP_URL;
+  return (
+    runtimeHostedAppUrl() || import.meta.env.VITE_HOSTED_APP_URL?.trim() || DEFAULT_HOSTED_APP_URL
+  );
 }
 
 function configuredBackendUrl(): string {

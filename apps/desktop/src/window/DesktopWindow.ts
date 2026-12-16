@@ -1210,7 +1210,10 @@ export const make = Effect.gen(function* () {
       {
         desktopOrigin: getDesktopOrigin(environment.isDevelopment),
         mainWebContentsId: window.webContents.id,
-        clerkFrontendApiHostname: DesktopClerk.desktopClerkFrontendApiHostname,
+        clerkFrontendApiHostname: DesktopClerk.resolveDesktopClerkFrontendApiHostname(
+          DesktopClerk.resolveEffectiveDesktopConnectConfig(persistedSettings.connectConfig)
+            ?.clerkPublishableKey,
+        ),
         devServerOrigin: Option.getOrUndefined(
           Option.map(environment.devServerUrl, (url) => url.origin),
         ),

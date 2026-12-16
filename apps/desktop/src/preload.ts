@@ -112,8 +112,24 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
 // Toggling this setting relaunches the app; cache per window to avoid repeated sync IPC.
 let cachedLocalEnvironmentEnabled: boolean | undefined;
 
+const resolvedConnectConfig: NonNullable<DesktopBridge["connectConfig"]> | null = (() => {
+  try {
+    const config = ipcRenderer.sendSync(IpcChannels.GET_CONNECT_CONFIG_CHANNEL);
+    if (typeof config === "object" && config !== null) {
+      return config as NonNullable<DesktopBridge["connectConfig"]>;
+    }
+    if (config === null) {
+      return null;
+    }
+  } catch {
+    // Fall back to build-time connect config when IPC is unavailable.
+  }
+  return __T3CODE_BUILD_CONNECT_CONFIG__ ?? null;
+})();
+
 contextBridge.exposeInMainWorld("desktopBridge", {
-  connectConfig: __T3CODE_BUILD_CONNECT_CONFIG__,
+  connectConfig: resolvedConnectConfig,
+  setConnectConfig: (config) => ipcRenderer.invoke(IpcChannels.SET_CONNECT_CONFIG_CHANNEL, config),
   isCustomFrontend: () => ipcRenderer.sendSync(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL) === true,
   restoreBundledFrontend: () => ipcRenderer.invoke(IpcChannels.RESTORE_BUNDLED_FRONTEND_CHANNEL),
   chooseCustomFrontend: () => ipcRenderer.invoke(IpcChannels.CHOOSE_CUSTOM_FRONTEND_CHANNEL),

@@ -1,14 +1,5 @@
-import { isPublicFaviconHost } from "./hostClassification.ts";
-
-function faviconUrlForPage(rawUrl: string | null | undefined, _size = 32): string | null {
-  if (!rawUrl || rawUrl.length > 4096) return null;
-  try {
-    const pageUrl = new URL(rawUrl);
-    if (pageUrl.protocol !== "http:" && pageUrl.protocol !== "https:") return null;
-    return new URL("/favicon.ico", pageUrl.origin).href;
-  } catch {
-    return null;
-  }
+function faviconUrlForPage(_rawUrl: string | null | undefined, _size = 32): string | null {
+  return null;
 }
 
 const THEMED_FAVICON_BY_HOSTNAME: Readonly<
@@ -71,15 +62,6 @@ export function toolActivityFaviconUrl(
   );
 }
 
-export function faviconUrlForOrigin(rawUrl: string | null | undefined, size = 32): string | null {
-  if (!rawUrl) return null;
-  try {
-    const url = new URL(rawUrl);
-    if (!url.hostname) return null;
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    if (!isPublicFaviconHost(url.hostname)) return null;
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=${size}`;
-  } catch {
-    return null;
-  }
+export function faviconUrlForOrigin(_rawUrl: string | null | undefined, _size = 32): string | null {
+  return null;
 }

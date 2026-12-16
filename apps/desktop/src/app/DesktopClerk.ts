@@ -1,3 +1,4 @@
+import type { DesktopConnectConfig } from "@t3tools/contracts";
 import { createClerkBridge } from "@clerk/electron";
 import * as NodeURL from "node:url";
 import { storage } from "@clerk/electron/storage";
@@ -29,6 +30,7 @@ import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 
 declare const __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: string | undefined;
+declare const __T3CODE_BUILD_CONNECT_CONFIG__: DesktopConnectConfig | null | undefined;
 
 export class DesktopClerkBridgeInitializationError extends Schema.TaggedError<DesktopClerkBridgeInitializationError>()(
   "DesktopClerkBridgeInitializationError",
@@ -78,7 +80,7 @@ export class DesktopClerk extends Context.Service<
   }
 >()("@t3tools/desktop/app/DesktopClerk") {}
 
-function resolveDesktopClerkFrontendApiHostname(
+export function resolveDesktopClerkFrontendApiHostname(
   publishableKey: string | undefined,
 ): string | undefined {
   const normalizedKey = publishableKey?.trim();
@@ -89,6 +91,16 @@ function resolveDesktopClerkFrontendApiHostname(
   } catch {
     return undefined;
   }
+}
+
+export function resolveEffectiveDesktopConnectConfig(
+  persisted: DesktopConnectConfig | null | undefined,
+): DesktopConnectConfig | null {
+  if (persisted) return persisted;
+  if (typeof __T3CODE_BUILD_CONNECT_CONFIG__ !== "undefined" && __T3CODE_BUILD_CONNECT_CONFIG__) {
+    return __T3CODE_BUILD_CONNECT_CONFIG__;
+  }
+  return null;
 }
 
 export const desktopClerkFrontendApiHostname = resolveDesktopClerkFrontendApiHostname(

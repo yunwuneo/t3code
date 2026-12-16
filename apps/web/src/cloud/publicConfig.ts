@@ -1,3 +1,4 @@
+import type { DesktopConnectConfig } from "@t3tools/contracts";
 import {
   clerkFrontendApiHostnameFromPublishableKey,
   relayClerkTokenOptions,
@@ -42,16 +43,77 @@ function normalizeSecureUrl(value: string): string | null {
   }
 }
 
+export type RuntimeConnectConfig = DesktopConnectConfig;
+
+export const RUNTIME_CLOUD_CONFIG_STORAGE_KEY = "t3code.runtimeCloudConfig";
+
+export function readWebRuntimeConnectConfig(): RuntimeConnectConfig | null {
+  if (typeof window === "undefined" || window.desktopBridge !== undefined) {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(RUNTIME_CLOUD_CONFIG_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const record = parsed as Record<string, unknown>;
+    const clerkPublishableKey =
+      typeof record.clerkPublishableKey === "string" ? record.clerkPublishableKey.trim() : "";
+    const clerkJwtTemplate =
+      typeof record.clerkJwtTemplate === "string" ? record.clerkJwtTemplate.trim() : "";
+    const relayUrl = typeof record.relayUrl === "string" ? record.relayUrl.trim() : "";
+    const hostedAppUrl = typeof record.hostedAppUrl === "string" ? record.hostedAppUrl.trim() : "";
+    if (!clerkPublishableKey && !clerkJwtTemplate && !relayUrl && !hostedAppUrl) {
+      return null;
+    }
+    return {
+      clerkPublishableKey,
+      clerkJwtTemplate,
+      relayUrl,
+      ...(hostedAppUrl ? { hostedAppUrl } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function getStoredRuntimeConnectConfig(): RuntimeConnectConfig | null {
+  if (typeof window === "undefined") return null;
+  if (window.desktopBridge) {
+    return window.desktopBridge.connectConfig ?? null;
+  }
+  return readWebRuntimeConnectConfig();
+}
+
+export async function saveRuntimeConnectConfig(config: RuntimeConnectConfig | null): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (window.desktopBridge?.setConnectConfig) {
+    await window.desktopBridge.setConnectConfig(config);
+    return;
+  }
+  if (config) {
+    window.localStorage.setItem(RUNTIME_CLOUD_CONFIG_STORAGE_KEY, JSON.stringify(config));
+  } else {
+    window.localStorage.removeItem(RUNTIME_CLOUD_CONFIG_STORAGE_KEY);
+  }
+  window.location.reload();
+}
+
 function resolveConnectConfig() {
+  if (typeof window !== "undefined") {
+    if (window.desktopBridge?.connectConfig) {
+      return window.desktopBridge.connectConfig;
+    }
+    const webRuntime = readWebRuntimeConnectConfig();
+    if (webRuntime) {
+      return webRuntime;
+    }
+  }
+
   const clerkPublishableKey = trimNonEmpty(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
   const clerkJwtTemplate = trimNonEmpty(import.meta.env.VITE_CLERK_JWT_TEMPLATE);
   const relayUrl = trimNonEmpty(import.meta.env.VITE_T3CODE_RELAY_URL);
 
-  // Keep each deployment's Clerk identity and relay together, even with a partial override.
-  if (!clerkPublishableKey && !clerkJwtTemplate && !relayUrl && typeof window !== "undefined") {
-    const bundled = window.desktopBridge?.connectConfig;
-    if (bundled) return bundled;
-  }
   return { clerkPublishableKey, clerkJwtTemplate, relayUrl };
 }
 
@@ -81,17 +143,17 @@ export function setServerRelayTelemetry(allowed: boolean | null): void {
 }
 
 export function relayTelemetryEnabled(): boolean | null {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined") return false;
   if (window.desktopBridge) {
     desktopRelayTelemetry ??= window.desktopBridge.getRelayTelemetryEnabled();
     return desktopRelayTelemetry;
   }
-  return serverRelayTelemetry ?? (isHostedStaticApp() ? true : null);
+  return serverRelayTelemetry ?? (isHostedStaticApp() ? false : null);
 }
 
 export function resolveRelayTracingConfig() {
   // The relay exporter is created during module initialization, so this must be synchronous.
-  if (relayTelemetryEnabled() === false) {
+  if (relayTelemetryEnabled() !== true) {
     return null;
   }
   const { relayTracing } = resolveCloudPublicConfig();

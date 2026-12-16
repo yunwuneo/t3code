@@ -1126,15 +1126,20 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const DesktopConnectConfigSchema = Schema.Struct({
+  clerkPublishableKey: Schema.String,
+  clerkJwtTemplate: Schema.String,
+  relayUrl: Schema.String,
+  hostedAppUrl: Schema.optional(Schema.String),
+});
+export type DesktopConnectConfig = typeof DesktopConnectConfigSchema.Type;
+
 export interface DesktopBridge {
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
   chooseCustomFrontend?: () => Promise<void>;
-  readonly connectConfig?: {
-    readonly clerkPublishableKey: string;
-    readonly clerkJwtTemplate: string;
-    readonly relayUrl: string;
-  } | null;
+  readonly connectConfig?: DesktopConnectConfig | null;
+  setConnectConfig?: (config: DesktopConnectConfig | null) => Promise<void>;
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */

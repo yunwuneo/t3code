@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import * as SecureStore from "expo-secure-store";
 import { relayClerkTokenOptions } from "@t3tools/shared/relayAuth";
 import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
 import * as Schema from "effect/Schema";
@@ -56,19 +57,61 @@ function normalizeSecureUrl(value: unknown): string | null {
   }
 }
 
-export function resolveCloudPublicConfig(extra: ExpoExtra = Constants.expoConfig?.extra) {
+export interface MobileRuntimeConnectConfig {
+  readonly clerkPublishableKey: string;
+  readonly clerkJwtTemplate: string;
+  readonly relayUrl: string;
+}
+
+export const MOBILE_RUNTIME_CLOUD_CONFIG_KEY = "t3code.runtimeCloudConfig";
+
+export function readMobileRuntimeConnectConfig(): MobileRuntimeConnectConfig | null {
+  try {
+    if (typeof SecureStore.getItem !== "function") return null;
+    const raw = SecureStore.getItem(MOBILE_RUNTIME_CLOUD_CONFIG_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const record = parsed as Record<string, unknown>;
+    const clerkPublishableKey = trimNonEmpty(record.clerkPublishableKey);
+    const clerkJwtTemplate = trimNonEmpty(record.clerkJwtTemplate);
+    const relayUrl = trimNonEmpty(record.relayUrl);
+    if (!clerkPublishableKey || !clerkJwtTemplate || !relayUrl) return null;
+    return { clerkPublishableKey, clerkJwtTemplate, relayUrl };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMobileRuntimeConnectConfig(
+  config: MobileRuntimeConnectConfig | null,
+): Promise<void> {
+  if (config) {
+    await SecureStore.setItemAsync(MOBILE_RUNTIME_CLOUD_CONFIG_KEY, JSON.stringify(config));
+  } else {
+    await SecureStore.deleteItemAsync(MOBILE_RUNTIME_CLOUD_CONFIG_KEY);
+  }
+}
+
+export function resolveCloudPublicConfig(extra?: ExpoExtra) {
+  const effectiveExtra = extra ?? Constants.expoConfig?.extra;
+  const runtimeOverride = extra === undefined ? readMobileRuntimeConnectConfig() : null;
   return {
     clerk: {
-      publishableKey: trimNonEmpty(extra?.clerk?.publishableKey),
-      jwtTemplate: trimNonEmpty(extra?.clerk?.jwtTemplate),
+      publishableKey:
+        runtimeOverride?.clerkPublishableKey ?? trimNonEmpty(effectiveExtra?.clerk?.publishableKey),
+      jwtTemplate:
+        runtimeOverride?.clerkJwtTemplate ?? trimNonEmpty(effectiveExtra?.clerk?.jwtTemplate),
     },
     relay: {
-      url: normalizeSecureRelayUrl(trimNonEmpty(extra?.relay?.url) ?? ""),
+      url: normalizeSecureRelayUrl(
+        runtimeOverride?.relayUrl ?? trimNonEmpty(effectiveExtra?.relay?.url) ?? "",
+      ),
     },
     observability: {
-      tracesUrl: normalizeSecureUrl(extra?.observability?.tracesUrl),
-      tracesDataset: trimNonEmpty(extra?.observability?.tracesDataset),
-      tracesToken: trimNonEmpty(extra?.observability?.tracesToken),
+      tracesUrl: normalizeSecureUrl(effectiveExtra?.observability?.tracesUrl),
+      tracesDataset: trimNonEmpty(effectiveExtra?.observability?.tracesDataset),
+      tracesToken: trimNonEmpty(effectiveExtra?.observability?.tracesToken),
     },
   } satisfies CloudPublicConfig;
 }
