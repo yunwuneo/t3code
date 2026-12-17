@@ -78,6 +78,48 @@ describe("T3 device instructions", () => {
     assert.equal(providerRun(true), "Check the login screen.");
   });
 
+  it("injects global instructions once for prompt-based and ACP providers even without T3 MCP", () => {
+    const globalBlock =
+      "<t3_user_global_instructions>\nAlways write concise diffs.\n</t3_user_global_instructions>";
+    const first = t3OrchestrationPrompt({
+      prompt: "Fix the bug.",
+      hasT3Mcp: false,
+      hasDeviceTools: false,
+      hasBrowserTools: false,
+      orchestrationDelivered: false,
+      deviceInstructionsDelivered: false,
+      browserInstructionsDelivered: false,
+      globalInstructions: globalBlock,
+      globalInstructionsDelivered: false,
+    });
+    assert.include(first, globalBlock);
+    const second = t3OrchestrationPrompt({
+      prompt: "Follow up.",
+      hasT3Mcp: false,
+      hasDeviceTools: false,
+      hasBrowserTools: false,
+      orchestrationDelivered: false,
+      deviceInstructionsDelivered: false,
+      browserInstructionsDelivered: false,
+      globalInstructions: globalBlock,
+      globalInstructionsDelivered: true,
+    });
+    assert.equal(second, "Follow up.");
+
+    const acpState = {
+      interactionMode: "default" as const,
+      hasT3Mcp: false,
+      hasDeviceTools: false,
+      hasBrowserTools: false,
+      globalInstructions: globalBlock,
+    };
+    assert.include(t3AcpPromptWithInstructions({ prompt: "Start.", state: acpState }), globalBlock);
+    assert.equal(
+      t3AcpPromptWithInstructions({ prompt: "Next.", state: acpState, previousState: acpState }),
+      "Next.",
+    );
+  });
+
   it("reach ACP agents again when device access changes mid-thread", () => {
     const state = {
       interactionMode: "default",

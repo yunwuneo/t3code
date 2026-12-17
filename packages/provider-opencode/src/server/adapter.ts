@@ -1226,11 +1226,15 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
 
         const mcpSession = yield* mcpSessions.read(input.threadId);
         const hasT3Mcp = mcpSession !== undefined && !connection.external;
-        const orchestrationSystemPrompt = t3OrchestrationSystemPrompt(
+        const baseOrchestrationSystemPrompt = t3OrchestrationSystemPrompt(
           hasT3Mcp,
           mcpSession?.capabilities?.has("device") === true,
           mcpSession?.capabilities?.has("preview") === true,
         );
+        const orchestrationSystemPrompt =
+          [baseOrchestrationSystemPrompt, input.globalInstructions]
+            .filter((part): part is string => part !== undefined && part.trim().length > 0)
+            .join("\n\n") || undefined;
         if (hasT3Mcp) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>
             client.mcp.add({

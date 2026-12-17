@@ -1249,6 +1249,28 @@ export const WorktreeCleanupRules = Schema.Struct({
 });
 export type WorktreeCleanupRules = typeof WorktreeCleanupRules.Type;
 
+export const GlobalPromptRuleId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
+export type GlobalPromptRuleId = typeof GlobalPromptRuleId.Type;
+
+export const GlobalPromptRuleScope = Schema.Literals(["all", "include", "exclude"]);
+export type GlobalPromptRuleScope = typeof GlobalPromptRuleScope.Type;
+
+export const GlobalPromptRule = Schema.Struct({
+  id: GlobalPromptRuleId,
+  name: TrimmedString.check(Schema.isMaxLength(160)),
+  content: Schema.String.check(Schema.isMaxLength(32_000)),
+  enabled: Schema.Boolean,
+  scope: GlobalPromptRuleScope,
+  projectKeys: Schema.Array(TrimmedNonEmptyString),
+  createdAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+  updatedAt: Schema.String.check(Schema.isMaxLength(64)),
+  deletedAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+});
+export type GlobalPromptRule = typeof GlobalPromptRule.Type;
+
+export const GlobalPrompts = Schema.Array(GlobalPromptRule);
+export type GlobalPrompts = typeof GlobalPrompts.Type;
+
 export const WorktreeCleanup = Schema.NullOr(
   Schema.Union([
     Schema.Struct({ mode: Schema.Literal("off") }),
@@ -1763,6 +1785,8 @@ export const ServerSettings = Schema.Struct({
   ),
   /** Skill names hidden from every agent on this environment. */
   disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** User-authored global prompt rules injected into new main-thread sessions, synced peer-to-peer. */
+  globalPrompts: GlobalPrompts.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -2437,6 +2461,7 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Struct({ projectId: ProjectId, name: McpServerName }),
   ),
   disabledSkills: Schema.optionalKey(DisabledSkills),
+  globalPrompts: Schema.optionalKey(GlobalPrompts),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 

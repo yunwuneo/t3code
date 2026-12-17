@@ -585,6 +585,8 @@ export interface ProviderAdapterOpenSessionInput {
   readonly resumeFromSession?: OrchestrationV2ProviderSession;
   readonly initialNativeThreadId?: string;
   readonly initialProviderItemIdentityVersion?: 2;
+  /** Snapshotted user global prompt rules for main threads when opening this session. */
+  readonly globalInstructions?: string;
 }
 
 export interface ProviderAdapterEnsureThreadInput {
@@ -621,6 +623,8 @@ export interface ProviderAdapterTurnInput {
     /** ISO time the note was last set, so a resent note reads as earlier state, not news. */
     readonly updatedAt?: string;
   }>;
+  /** Snapshotted user global prompt rules for this thread's session (used by shared-session adapters). */
+  readonly globalInstructions?: string;
   /** The highest stored turn ordinal of a provider thread in an app thread, or 0. */
   readonly readLatestProviderTurnOrdinal?: (input: {
     readonly threadId: ThreadId;

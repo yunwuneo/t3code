@@ -1,4 +1,5 @@
 import type { AgentFeedbackMode } from "@t3tools/contracts";
+import { splitTextIntoUtf8Chunks } from "@t3tools/shared/globalPrompts";
 import type { V2TurnStartParams__AdditionalContextEntry } from "effect-codex-app-server/schema";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 
@@ -63,4 +64,19 @@ export function buildCodexAdditionalContext(
     },
     ...(tools ? { t3_code_tools: { kind: "application", value: tools } } : {}),
   };
+}
+
+export function buildCodexGlobalPromptAdditionalContext(
+  globalInstructions: string | undefined,
+): Record<string, V2TurnStartParams__AdditionalContextEntry> | undefined {
+  const trimmed = globalInstructions?.trim();
+  if (!trimmed) return undefined;
+  const chunks = splitTextIntoUtf8Chunks(trimmed, CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES);
+  if (chunks.length === 0) return undefined;
+  return Object.fromEntries(
+    chunks.map((chunk, index) => [
+      `t3_code_global_prompt_${String(index + 1).padStart(2, "0")}`,
+      { kind: "application" as const, value: chunk },
+    ]),
+  );
 }

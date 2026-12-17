@@ -2735,6 +2735,7 @@ export function makeClaudeQueryOptions(input: {
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
+  readonly globalInstructions?: string;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
   /**
@@ -2908,6 +2909,9 @@ export function makeClaudeQueryOptions(input: {
               (deviceInstructions
                 ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
                 : "")),
+        ...(input.globalInstructions === undefined || input.globalInstructions.trim().length === 0
+          ? []
+          : [input.globalInstructions.trim()]),
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
@@ -6779,6 +6783,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
       function* (input: ProviderAdapter.ProviderAdapterOpenSessionInput) {
         const promptSuggestionsEnabled = input.promptSuggestions ?? Effect.succeed(false);
         const backgroundCompactionEnabled = input.backgroundCompaction ?? Effect.succeed(false);
+        const sessionGlobalInstructions = input.globalInstructions;
         const sessionScope = yield* Effect.scope;
         const now = yield* DateTime.now;
         const session = providerSession({
@@ -15407,6 +15412,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           );
           const queryOptions = makeClaudeQueryOptions({
             agentFeedback: turnInput.agentFeedback ?? "off",
+            ...(turnInput.globalInstructions !== undefined
+              ? { globalInstructions: turnInput.globalInstructions }
+              : sessionGlobalInstructions !== undefined
+                ? { globalInstructions: sessionGlobalInstructions }
+                : {}),
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,
             nativeThreadId,

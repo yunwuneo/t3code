@@ -2,6 +2,11 @@ import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
+  formatGlobalPromptsInstructions,
+  resolveEffectiveGlobalPromptRules,
+  resolveGlobalPromptProjectKey,
+} from "@t3tools/shared/globalPrompts";
+import {
   CommandId,
   isOrchestrationV2WorkActive,
   ModelSelection,
@@ -58,7 +63,9 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
+import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
@@ -272,6 +279,7 @@ export interface ProviderSessionManagerV2Shape {
     readonly resumeFromSession?: OrchestrationV2ProviderSession;
     readonly initialNativeThreadId?: string;
     readonly initialProviderItemIdentityVersion?: 2;
+    readonly includeGlobalPrompts?: boolean;
   }) => Effect.Effect<ProviderAdapter.ProviderAdapterSessionRuntime, ProviderSessionManagerV2Error>;
   /** Refuses, before any workspace change, a session `open` would refuse for its driver. */
   readonly checkCompatible: (input: {
@@ -520,6 +528,51 @@ export const layerWithOptions = (
       /** Unreadable settings must preserve explicit browser-access opt-outs. */
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
+      const managedFolders = yield* Effect.serviceOption(
+        ManagedProjectFolders.ManagedProjectFolders,
+      );
+      const repositoryIdentities = yield* Effect.serviceOption(
+        RepositoryIdentityResolver.RepositoryIdentityResolver,
+      );
+      const threadGlobalInstructions = new Map<ThreadId, string | undefined>();
+      const resolveThreadGlobalInstructions = Effect.fn(
+        "ProviderSessionManagerV2.resolveThreadGlobalInstructions",
+      )(function* (threadId: ThreadId, includeGlobalPrompts: boolean) {
+        if (!includeGlobalPrompts || Option.isNone(serverSettings)) return undefined;
+        return yield* Effect.gen(function* () {
+          const settings = yield* serverSettings.value.getSettings;
+          if (settings.globalPrompts.length === 0) return undefined;
+          const thread = yield* projectionStore.getThread(threadId);
+          const project = Option.isSome(projectService)
+            ? yield* projectService.value.getById(thread.projectId)
+            : Option.none();
+          if (Option.isNone(project)) {
+            return formatGlobalPromptsInstructions(
+              resolveEffectiveGlobalPromptRules(settings.globalPrompts, null),
+            );
+          }
+          const isScratch = Option.isSome(managedFolders)
+            ? yield* managedFolders.value
+                .isScratchProject(project.value.id)
+                .pipe(Effect.orElseSucceed(() => false))
+            : false;
+          const repositoryIdentity =
+            project.value.repositoryIdentity ??
+            (!isScratch && Option.isSome(repositoryIdentities)
+              ? yield* repositoryIdentities.value
+                  .resolve(project.value.workspaceRoot)
+                  .pipe(Effect.orElseSucceed(() => null))
+              : null);
+          const projectKey = resolveGlobalPromptProjectKey({
+            isScratch,
+            repositoryIdentity,
+            workspaceRoot: project.value.workspaceRoot,
+          });
+          return formatGlobalPromptsInstructions(
+            resolveEffectiveGlobalPromptRules(settings.globalPrompts, projectKey),
+          );
+        }).pipe(Effect.orElseSucceed(() => undefined));
+      });
       const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
       const withEnvironmentReferences = Effect.fn(
         "ProviderSessionManagerV2.withEnvironmentReferences",
@@ -1862,6 +1915,9 @@ export const layerWithOptions = (
               onNone: () => Effect.void,
               onSome: (entry) =>
                 Effect.gen(function* () {
+                  for (const attachedThreadId of entry.attachedThreadIds) {
+                    threadGlobalInstructions.delete(attachedThreadId);
+                  }
                   const detachedThread =
                     input.detachedThreadId === undefined
                       ? {}
@@ -2178,6 +2234,7 @@ export const layerWithOptions = (
           }
           const attachedThreadIds = new Set(entry.attachedThreadIds);
           attachedThreadIds.delete(input.threadId);
+          threadGlobalInstructions.delete(input.threadId);
           const loadedProviderThreadKeyByThread = new Map(entry.loadedProviderThreadKeyByThread);
           loadedProviderThreadKeyByThread.delete(input.threadId);
           const updated = new Map(current);
@@ -3029,7 +3086,14 @@ export const layerWithOptions = (
             busyTurn(input, () =>
               prepareTextCache(input.message.attachments).pipe(
                 Effect.andThen(agentFeedbackMode),
-                Effect.flatMap((agentFeedback) => runtime.startTurn({ ...input, agentFeedback })),
+                Effect.flatMap((agentFeedback) => {
+                  const globalInstructions = threadGlobalInstructions.get(input.threadId);
+                  return runtime.startTurn({
+                    ...input,
+                    agentFeedback,
+                    ...(globalInstructions === undefined ? {} : { globalInstructions }),
+                  });
+                }),
                 turnMetrics("send", input.modelSelection.model),
               ),
             ),
@@ -3649,7 +3713,14 @@ export const layerWithOptions = (
                     cause: `Provider ${existing.runtime.driver} does not support attaching multiple app threads to one session.`,
                   });
                 }
-                if (!attached) yield* agentScope.clear(input.threadId);
+                if (!attached) {
+                  yield* agentScope.clear(input.threadId);
+                  const globalInstructions = yield* resolveThreadGlobalInstructions(
+                    input.threadId,
+                    input.includeGlobalPrompts === true,
+                  );
+                  threadGlobalInstructions.set(input.threadId, globalInstructions);
+                }
                 yield* ensureThreadAttached({
                   providerSessionId: input.providerSessionId,
                   threadId: input.threadId,
@@ -3683,6 +3754,11 @@ export const layerWithOptions = (
               const sessionClosed = yield* Deferred.make<void>();
               yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));
               yield* agentScope.clear(input.threadId);
+              const globalInstructions = yield* resolveThreadGlobalInstructions(
+                input.threadId,
+                input.includeGlobalPrompts === true,
+              );
+              threadGlobalInstructions.set(input.threadId, globalInstructions);
               const viewedIdlePolicy = adapter.viewedIdlePolicy?.();
               const requestIdleRelease = adapter.requiresInstallationWhileRunning
                 ? yield* Deferred.make<void>()
@@ -3709,6 +3785,7 @@ export const layerWithOptions = (
                           initialProviderItemIdentityVersion:
                             input.initialProviderItemIdentityVersion,
                         }),
+                    ...(globalInstructions === undefined ? {} : { globalInstructions }),
                   }),
                   requestIdleRelease && {
                     scope: sessionScope,
@@ -4061,6 +4138,7 @@ export const layerWithOptions = (
               }
               const attachedThreadIds = new Set(entry.attachedThreadIds);
               attachedThreadIds.delete(input.threadId);
+              threadGlobalInstructions.delete(input.threadId);
               const loadedProviderThreadKeyByThread = new Map(
                 entry.loadedProviderThreadKeyByThread,
               );

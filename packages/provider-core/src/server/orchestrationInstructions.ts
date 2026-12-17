@@ -108,6 +108,7 @@ export interface T3AcpInstructionState {
   readonly hasDeviceTools: boolean;
   readonly hasBrowserTools: boolean;
   readonly toolExposure?: McpToolExposureMode | undefined;
+  readonly globalInstructions?: string | undefined;
 }
 
 /** ACP lacks system/developer fields; inject context on first prompt and tool/mode changes. */
@@ -123,7 +124,8 @@ export function t3AcpPromptWithInstructions(input: {
     input.previousState.hasT3Mcp === input.state.hasT3Mcp &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
     input.previousState.hasBrowserTools === input.state.hasBrowserTools &&
-    input.previousState.toolExposure === input.state.toolExposure
+    input.previousState.toolExposure === input.state.toolExposure &&
+    input.previousState.globalInstructions === input.state.globalInstructions
   ) {
     return input.prompt;
   }
@@ -141,6 +143,10 @@ export function t3AcpPromptWithInstructions(input: {
             : []),
           T3_CODE_ACP_MCP_FALLBACK_INSTRUCTIONS,
         ]
+      : []),
+    ...(input.state.globalInstructions !== undefined &&
+    input.state.globalInstructions.trim().length > 0
+      ? [input.state.globalInstructions.trim()]
       : []),
   ];
   return `<t3_code_instructions>\n${instructions.join("\n\n")}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
@@ -167,21 +173,29 @@ export function t3OrchestrationPrompt(input: {
   /** Guidance for this provider's own tools, sent until `providerInstructionsDelivered`. */
   readonly providerInstructions?: string;
   readonly providerInstructionsDelivered?: boolean;
+  readonly globalInstructions?: string;
+  readonly globalInstructionsDelivered?: boolean;
 }): string {
-  if (!input.hasT3Mcp) return input.prompt;
-  const instructions = [
-    ...(input.orchestrationDelivered
-      ? [
-          input.hasBrowserTools && !input.browserInstructionsDelivered
-            ? T3_CODE_BROWSER_TOOL_INSTRUCTIONS
-            : undefined,
-          input.hasDeviceTools && !input.deviceInstructionsDelivered
-            ? T3_CODE_DEVICE_TOOL_INSTRUCTIONS
-            : undefined,
-        ]
-      : [orchestrationInstructions(input.hasDeviceTools, input.hasBrowserTools)]),
-    input.providerInstructionsDelivered === true ? undefined : input.providerInstructions,
-  ].flatMap((part) => (part === undefined ? [] : [part.trim()]));
+  const mcpParts = input.hasT3Mcp
+    ? [
+        ...(input.orchestrationDelivered
+          ? [
+              input.hasBrowserTools && !input.browserInstructionsDelivered
+                ? T3_CODE_BROWSER_TOOL_INSTRUCTIONS
+                : undefined,
+              input.hasDeviceTools && !input.deviceInstructionsDelivered
+                ? T3_CODE_DEVICE_TOOL_INSTRUCTIONS
+                : undefined,
+            ]
+          : [orchestrationInstructions(input.hasDeviceTools, input.hasBrowserTools)]),
+        input.providerInstructionsDelivered === true ? undefined : input.providerInstructions,
+      ]
+    : [];
+  const globalPart =
+    input.globalInstructionsDelivered === true ? undefined : input.globalInstructions;
+  const instructions = [...mcpParts, globalPart].flatMap((part) =>
+    part === undefined || part.trim().length === 0 ? [] : [part.trim()],
+  );
   return instructions.length === 0
     ? input.prompt
     : prependT3OrchestrationInstructions(input.prompt, instructions.join("\n\n"));

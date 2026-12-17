@@ -8431,7 +8431,11 @@
           [
             "term",
             "select",
-            { "cr": "demande de modification", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "demande de modification",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8440,7 +8444,11 @@
           [
             "term",
             "select",
-            { "cr": "demandes de modification", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "demandes de modification",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -13671,7 +13679,17 @@
   "ec4bf0bce12d6b9c": "Association...",
   "3e42814d5a07cf27": "Associer",
   "2fa87a620c5db1e0": "Associer une pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " veut fusionner dans ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " veut fusionner dans ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Impossible d’enregistrer l’accès des mainteneurs",
   "0132728080519974": [
     "Impossible de copier le lien de la ",
@@ -15323,7 +15341,14 @@
   "90084d8fffa782d8": "Associée par vous",
   "d7ed527e069220cf": "Créée depuis ce fil",
   "8f6d43742110dd63": "Associée par l’agent",
-  "a3d03da7c8b9912e": ["associée", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "associée",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Trouvée dans la pile",
   "edd5611a96a67013": "Écartée",
   "3d6039f3e56f6448": "En attente de l’état de l’hôte",
@@ -15356,10 +15381,24 @@
   "5f029a6440de2840": "Éléments associés indisponibles",
   "f4c3f09d10b451b3": "L’environnement du fil n’est pas disponible.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " associée"], "other": [["count"], " associées"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " associée"],
+        "other": [["count"], " associées"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " ouverte"], "other": [["count"], " ouvertes"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ouverte"],
+        "other": [["count"], " ouvertes"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Surveillance : l’agent se réveille quand les checks se terminent, que quelqu’un commente ou que la branche entre en conflit",
   "15a560968264b0ed": "Ouvrir",
@@ -16052,7 +16091,16 @@
   "e05df18a60c4310e": "Politique partagée",
   "1a242d5421628927": "Détermine si le travail en arrière-plan peut s’exécuter après le déclenchement d’un intervalle abonné.",
   "77fdf9a4e5c0285d": "Actualiser l’état des branches distantes en arrière-plan.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "seconde", "other": "secondes" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "seconde",
+        "other": "secondes"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
   "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
@@ -17306,6 +17354,56 @@
   "6a328224de0502b9": "par défaut",
   "3a6db4ed8fb7bb53": "Rechercher des polices…",
   "ea08337bcadd35b4": "Aucune police trouvée.",
+  "446cd8a6019fe0bd": "Could not save global prompts",
+  "e0c5b2eeea94d48e": "Connect an environment with settings permission to save changes.",
+  "41f7399f70d169ee": ["Failed to sync to: ", ["environments"]],
+  "d0b8c2e56ba5aecc": "Global prompt enabled",
+  "21705cb852f324f2": "Global prompt disabled",
+  "b063ad425d82df48": "Global prompt deleted",
+  "a2385cd9b556b6b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Only ", ["count"], " project"],
+        "other": ["Only ", ["count"], " projects"]
+      }
+    ]
+  ],
+  "fd55445f44268ff2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["All except ", ["count"], " project"],
+        "other": ["All except ", ["count"], " projects"]
+      }
+    ]
+  ],
+  "fc2631fd36786186": "Global prompts",
+  "b6ebd453317033e8": "Reusable rules injected into new main-thread sessions across your projects. Synced peer-to-peer across your online environments without cloud storage.",
+  "5b880f6e41495818": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " online environment synced"],
+        "other": [["count"], " online environments synced"]
+      }
+    ]
+  ],
+  "efeef87fd657609a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offline (will sync on reconnect)"],
+        "other": [["count"], " offline (will sync on reconnect)"]
+      }
+    ]
+  ],
+  "2847b5e93b089c41": "Untitled prompt",
+  "a99fc482d1ce0615": ["Toggle ", ["name"]],
   "552e844450a93349": "Aucune donnée de profil de navigateur à effacer.",
   "80015361e96c9fa9": "Système",
   "a5e20701f9d2dcdd": "Clair",
@@ -19048,6 +19146,31 @@
     },
     " et seront retirées. Les secrets eux-mêmes ne sont pas touchés."
   ],
+  "4d94745e34a4fcc3": "Relay URL must be a valid https:// origin (for example https://relay.example.com).",
+  "dc59ba99804d5915": "Clerk Publishable Key is invalid (expected pk_live_... or pk_test_...).",
+  "78a3e20d32e652fd": "Clerk JWT Template is required (default: t3-relay).",
+  "4b6fe64643733d0e": "Hosted App URL must start with https:// or http://.",
+  "19ceeb82a66ce0b1": "Hosted App URL is not a valid URL.",
+  "6f6d42a6748cdb29": "Failed to save Connect configuration.",
+  "7028abb94849ac46": "Failed to reset Connect configuration.",
+  "bb9d1af6be87b964": "Self-hosted T3 Connect",
+  "2d821fef6634a30c": "Configure your own Clerk instance and T3 Relay at runtime. Leave empty to stay local-only. Saving restarts the app.",
+  "f95f6a383e86e65a": "Configure your own Clerk instance and T3 Relay at runtime. Leave empty to stay local-only. Saving reloads the page.",
+  "b97f7d4df2ee4aa0": "pk_live_... or pk_test_...",
+  "f1c8f9cc222a29f7": "Relay URL",
+  "5cbb97917cfb2cb9": "Clerk Publishable Key",
+  "f0601554e91654f0": [
+    "Clerk Frontend API: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e2cf9f025fe09b22": "Clerk JWT Template",
+  "23bdd1db432a9c7d": "Hosted App URL (optional)",
+  "c07abe57c9f84244": "Save & restart",
+  "46e940b3ae8904bc": "Save & reload",
+  "5c214df7aa61e588": "Clear / local-only",
   "1c683ad0ce1116f0": "Autorisé",
   "a7074e485249126d": "Non accordé",
   "32659cddbd37d220": "Ces autorisations s’appliquent à votre route active. D’autres routes peuvent avoir des autorisations différentes.",
@@ -20958,6 +21081,50 @@
     " ; le fichier reste sur le disque"
   ],
   "d810ec7c6078968a": ["Supprimer ", ["name"]],
+  "bb2a8ba7cb82d7d7": "Could not save global prompt",
+  "25533495c6e5a752": "Global prompt added",
+  "8ff0492e8e53fa26": "Global prompt updated",
+  "aad244de928d319b": "e.g. Response language & code style",
+  "f487ae814de1d702": "Write instructions agents should follow across projects...",
+  "6218ca35ba8ce98b": "Filter projects...",
+  "3f2f77a822e622d9": "Add prompt",
+  "15e717c18e2b1c34": "No writable environment online",
+  "1bb42d428fcb6392": "Sync now",
+  "15ad717aa1cc7521": "No global prompts yet",
+  "f8e2aa58cf566821": "Add rules you want agents to follow across projects, such as coding conventions, response language, or safety guidelines. Changes apply to new threads and new sessions.",
+  "8d57b8effece671e": "Delete global prompt?",
+  "6a009ff06e714616": [
+    "This removes",
+    " ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "from all online environments and propagates the deletion to offline devices when they reconnect."
+  ],
+  "aba29e77e52bca46": "Delete",
+  "b4d538c61c5f05d8": "Add global prompt",
+  "170ba218d062af7c": "Edit global prompt",
+  "7288572d118fd134": "Applied when opening new main-thread sessions. Existing sessions keep the instructions they started with.",
+  "9b6fd602a9cf6395": "Prompt instructions",
+  "2064ade9d3ba772b": "Project scope",
+  "9eda62107551fc6d": "All projects",
+  "cdc4210e47f1c065": "Only selected",
+  "178f2caef3dace98": "Exclude selected",
+  "312406c584ad18f0": "Applies to every project on all synced devices.",
+  "247086edbe833e60": "Applies only to the selected logical projects across synced devices.",
+  "7b603656a80610f6": "Applies to all projects except the selected ones across synced devices.",
+  "be51bc123f150ee5": "Included projects",
+  "9fb10819b6fe71ed": "Excluded projects",
+  "787d9326527df8b8": "No matching projects found.",
+  "e2ffde53f99fd0fa": "Local only",
+  "60a92a68215852a6": "Other device",
+  "1ce4fd8c2aea0743": "Select at least one project when using “Only selected”.",
   "929573e3cfc82ae9": "Un seul modèle peut être téléchargé ou modifié à la fois. Attendez la fin de l’opération en cours, puis réessayez.",
   "07eef13e9bd59a25": "Ajoutez des mots, séparés par des virgules",
   "79bd76f73cb78738": ["Ajouter un mot ou une expression au ", ["label"]],
@@ -21405,6 +21572,7 @@
   "4789486105d5b4aa": "modèle api clé d’api openai openrouter anthropic ollama lm studio point de terminaison personnalisé url de base titres de fils messages de commit",
   "ba742ef27be1950e": "Intervalle de vérification de l’état",
   "17705d2a5c2f4986": "actualiser disponibilité versions état d’authentification modèles sondes en arrière-plan secondes désactivé",
+  "b7ddd63c9dfb16ae": "global prompts rules custom instructions system prompt sync all projects exclude include",
   "d0a704131bf21945": "outils tools mcp serveur ajouter modifier retirer connexion déconnexion oauth passerelle connecteur jeton révoquer",
   "152ac21fae301582": "importer mcp serveurs claude codex grok cursor kiro antigravity configuration",
   "9218dce2812c9f0d": "autoriser désactiver activer ouvrir piloter aperçu outils sessions remplacement par projet",
@@ -23765,8 +23933,21 @@
   "a0a40e4f3b7652dd": ["Entrées du ", ["label"]],
   "6bfbb7478e35f0f6": "dictionnaire",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",

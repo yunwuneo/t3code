@@ -3,8 +3,27 @@ import { describe, it } from "vite-plus/test";
 
 import {
   buildCodexAdditionalContext,
+  buildCodexGlobalPromptAdditionalContext,
   CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES,
 } from "./CodexDeveloperInstructions.ts";
+
+describe("buildCodexGlobalPromptAdditionalContext", () => {
+  it("splits long multi-byte global instructions into Codex-safe additionalContext entries", () => {
+    const longPrompt = `<t3_user_global_instructions>\n${"全局规则：请始终使用中文回复并保持简洁。\n".repeat(120)}</t3_user_global_instructions>`;
+    const context = buildCodexGlobalPromptAdditionalContext(longPrompt);
+    NodeAssert.ok(context !== undefined);
+    const entries = Object.entries(context);
+    NodeAssert.ok(entries.length > 1);
+    for (const [key, entry] of entries) {
+      NodeAssert.match(key, /^t3_code_global_prompt_\d{2}$/);
+      NodeAssert.equal(entry.kind, "application");
+      NodeAssert.ok(
+        Buffer.byteLength(entry.value, "utf8") <= CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES,
+      );
+    }
+    NodeAssert.equal(entries.map(([, entry]) => entry.value).join(""), longPrompt);
+  });
+});
 
 describe("buildCodexAdditionalContext", () => {
   describe.each([

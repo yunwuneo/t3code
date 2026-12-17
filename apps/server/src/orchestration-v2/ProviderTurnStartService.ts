@@ -23,6 +23,7 @@ import {
   type OrchestrationV2TurnItem,
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
+  isListedThreadLineage,
   parseGoalCommand,
   RunId,
   RunAttemptId,
@@ -1512,6 +1513,11 @@ export const layer: Layer.Layer<
         brokenNativeThread &&
         providerThread.nativeThreadRef !== null &&
         !(yield* providerSessions.isLive(providerSessionId));
+      const includeGlobalPrompts =
+        isListedThreadLineage(projection.thread.lineage) &&
+        projection.thread.delegatedFrom === undefined &&
+        projection.thread.workflowRun === undefined &&
+        providerMessage.scheduledTaskId === undefined;
       const sessionResult = yield* Effect.result(
         providerSessions.open({
           threadId: projection.thread.id,
@@ -1519,6 +1525,7 @@ export const layer: Layer.Layer<
           modelSelection: run.modelSelection,
           runtimePolicy: resolvedRuntimePolicy,
           expectedDriver: providerThread.nativeThreadRef?.driver ?? providerThread.driver,
+          includeGlobalPrompts,
           ...(existingSessionProjection === undefined
             ? {}
             : { resumeFromSession: existingSessionProjection }),

@@ -764,6 +764,10 @@
     "./turnFoldReplies": {
       "types": "./src/turnFoldReplies.ts",
       "import": "./src/turnFoldReplies.ts"
+    },
+    "./globalPrompts": {
+      "types": "./src/globalPrompts.ts",
+      "import": "./src/globalPrompts.ts"
     }
   },
   "scripts": {

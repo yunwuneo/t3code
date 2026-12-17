@@ -7652,7 +7652,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ]
       }
@@ -12588,7 +12592,17 @@
   "ec4bf0bce12d6b9c": "正在关联…",
   "3e42814d5a07cf27": "关联",
   "2fa87a620c5db1e0": "关联 PR",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " 想要合并到 ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 想要合并到 ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "无法保存维护者权限",
   "0132728080519974": [
     "复制 ",
@@ -14136,7 +14150,14 @@
   "90084d8fffa782d8": "由你关联",
   "d7ed527e069220cf": "从本会话创建",
   "8f6d43742110dd63": "由智能体关联",
-  "a3d03da7c8b9912e": ["关联于", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "关联于",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "在堆叠中发现",
   "edd5611a96a67013": "已忽略",
   "3d6039f3e56f6448": "等待托管平台状态",
@@ -14162,8 +14183,24 @@
   "4b45e056cfaefaf6": "从会话中忽略",
   "5f029a6440de2840": "已关联项不可用",
   "f4c3f09d10b451b3": "此会话的环境不可用。",
-  "d2645d42c8609ac7": [["count", "plural", { "other": ["已关联 ", ["count"], " 个"] }]],
-  "5b244ccb8a5d771e": [["count", "plural", { "other": [["count"], " 个开放"] }]],
+  "d2645d42c8609ac7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已关联 ", ["count"], " 个"]
+      }
+    ]
+  ],
+  "5b244ccb8a5d771e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个开放"]
+      }
+    ]
+  ],
   "106c1bf3308a8c33": "关注中：检查完成、有人评论或分支出现冲突时，智能体会被唤醒",
   "15a560968264b0ed": "打开",
   "a4e0e1e0bad3dcd8": "没有已关联的 PR",
@@ -14804,7 +14841,15 @@
   "e05df18a60c4310e": "共享策略",
   "1a242d5421628927": "控制后台任务达到设定间隔后是否允许运行。",
   "77fdf9a4e5c0285d": "在后台刷新远程分支状态。",
-  "f611fca39aa67e8f": [["count", "plural", { "other": "秒" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": "秒"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "提供方状态检查间隔",
   "bae66b38e31db722": "刷新提供方的可用状态、版本和认证状态。模型目录是否更新取决于“提供方更新检查”设置。",
   "4105164e21ea3baf": "主机电源监测",
@@ -15980,6 +16025,52 @@
   "6a328224de0502b9": "默认",
   "3a6db4ed8fb7bb53": "搜索字体…",
   "ea08337bcadd35b4": "未找到字体。",
+  "446cd8a6019fe0bd": "无法保存全局提示词",
+  "e0c5b2eeea94d48e": "请先连接一个具有设置写入权限的环境以保存更改。",
+  "41f7399f70d169ee": ["同步失败的环境：", ["environments"]],
+  "d0b8c2e56ba5aecc": "已启用全局提示词",
+  "21705cb852f324f2": "已停用全局提示词",
+  "b063ad425d82df48": "已删除全局提示词",
+  "a2385cd9b556b6b7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["仅 ", ["count"], " 个项目"]
+      }
+    ]
+  ],
+  "fd55445f44268ff2": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["排除 ", ["count"], " 个项目"]
+      }
+    ]
+  ],
+  "fc2631fd36786186": "全局提示词",
+  "b6ebd453317033e8": "可复用的规则，会在新建主对话会话时自动注入。仅在在线设备间点对点同步，不经过云端存储。",
+  "5b880f6e41495818": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已同步 ", ["count"], " 台在线设备"]
+      }
+    ]
+  ],
+  "efeef87fd657609a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 台离线（上线后自动同步）"]
+      }
+    ]
+  ],
+  "2847b5e93b089c41": "未命名提示词",
+  "a99fc482d1ce0615": ["切换 ", ["name"]],
   "552e844450a93349": "无法清除浏览器配置数据。",
   "80015361e96c9fa9": "跟随系统",
   "a5e20701f9d2dcdd": "浅色",
@@ -17642,6 +17733,31 @@
     },
     " 读取，将被取消设置。凭据本身不受影响。"
   ],
+  "4d94745e34a4fcc3": "Relay URL must be a valid https:// origin (for example https://relay.example.com).",
+  "dc59ba99804d5915": "Clerk Publishable Key is invalid (expected pk_live_... or pk_test_...).",
+  "78a3e20d32e652fd": "Clerk JWT Template is required (default: t3-relay).",
+  "4b6fe64643733d0e": "Hosted App URL must start with https:// or http://.",
+  "19ceeb82a66ce0b1": "Hosted App URL is not a valid URL.",
+  "6f6d42a6748cdb29": "Failed to save Connect configuration.",
+  "7028abb94849ac46": "Failed to reset Connect configuration.",
+  "bb9d1af6be87b964": "Self-hosted T3 Connect",
+  "2d821fef6634a30c": "Configure your own Clerk instance and T3 Relay at runtime. Leave empty to stay local-only. Saving restarts the app.",
+  "f95f6a383e86e65a": "Configure your own Clerk instance and T3 Relay at runtime. Leave empty to stay local-only. Saving reloads the page.",
+  "b97f7d4df2ee4aa0": "pk_live_... or pk_test_...",
+  "f1c8f9cc222a29f7": "Relay URL",
+  "5cbb97917cfb2cb9": "Clerk Publishable Key",
+  "f0601554e91654f0": [
+    "Clerk Frontend API: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e2cf9f025fe09b22": "Clerk JWT Template",
+  "23bdd1db432a9c7d": "Hosted App URL (optional)",
+  "c07abe57c9f84244": "Save & restart",
+  "46e940b3ae8904bc": "Save & reload",
+  "5c214df7aa61e588": "Clear / local-only",
   "1c683ad0ce1116f0": "已允许",
   "a7074e485249126d": "未授予",
   "32659cddbd37d220": "这些权限适用于当前使用的线路。其他线路的权限可能不同。",
@@ -19470,6 +19586,48 @@
   "635dac88b4f0e978": ["取消 ", ["name"], " 下载"],
   "0387aace40c65bee": ["停止使用你的 ", ["name"], " 文件；文件会保留在磁盘上"],
   "d810ec7c6078968a": ["删除 ", ["name"]],
+  "bb2a8ba7cb82d7d7": "无法保存全局提示词",
+  "25533495c6e5a752": "已添加全局提示词",
+  "8ff0492e8e53fa26": "已更新全局提示词",
+  "aad244de928d319b": "例如：回复语言与代码规范",
+  "f487ae814de1d702": "输入希望智能体在各项目中遵守的规则说明...",
+  "6218ca35ba8ce98b": "筛选项目...",
+  "3f2f77a822e622d9": "添加提示词",
+  "15e717c18e2b1c34": "当前没有可写的在线环境",
+  "1bb42d428fcb6392": "立即同步",
+  "15ad717aa1cc7521": "暂无全局提示词",
+  "f8e2aa58cf566821": "添加希望智能体跨项目遵守的规则（如代码风格、回复语言或安全约束）。修改仅对新建线程和新打开的会话生效。",
+  "8d57b8effece671e": "删除此全局提示词？",
+  "6a009ff06e714616": [
+    "将从所有在线环境中删除 ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "，并在离线设备重新上线时同步删除。"
+  ],
+  "aba29e77e52bca46": "删除",
+  "b4d538c61c5f05d8": "添加全局提示词",
+  "170ba218d062af7c": "编辑全局提示词",
+  "7288572d118fd134": "在打开新的主对话会话时生效。已有会话保持创建时的指令不变。",
+  "9b6fd602a9cf6395": "提示词内容",
+  "2064ade9d3ba772b": "生效项目范围",
+  "9eda62107551fc6d": "所有项目",
+  "cdc4210e47f1c065": "仅指定项目",
+  "178f2caef3dace98": "排除指定项目",
+  "312406c584ad18f0": "对所有已同步设备上的全部项目生效。",
+  "247086edbe833e60": "仅对所有已同步设备上选中的逻辑项目生效。",
+  "7b603656a80610f6": "对所有已同步设备上除选中项外的项目生效。",
+  "be51bc123f150ee5": "生效项目",
+  "9fb10819b6fe71ed": "排除项目",
+  "787d9326527df8b8": "未找到匹配的项目。",
+  "e2ffde53f99fd0fa": "仅本机",
+  "60a92a68215852a6": "其他设备",
+  "1ce4fd8c2aea0743": "选择“仅指定项目”时请至少选择一个项目。",
   "929573e3cfc82ae9": "一次只能下载或更改一个模型。请等待当前操作完成后重试。",
   "07eef13e9bd59a25": "添加词语，以逗号分隔",
   "79bd76f73cb78738": ["向 ", ["label"], " 添加词语或短语"],
@@ -19900,6 +20058,7 @@
   "4789486105d5b4aa": "模型 api api 密钥 openai openrouter anthropic ollama lm studio 自定义 端点 base url 会话标题 提交信息",
   "ba742ef27be1950e": "健康检查间隔",
   "17705d2a5c2f4986": "刷新 可用性 版本 认证状态 模型 后台 探测 秒 关闭",
+  "b7ddd63c9dfb16ae": "全局提示词 规则 自定义指令 系统提示词 同步 所有项目 排除 包含 global prompts rules",
   "d0a704131bf21945": "工具 tools mcp 服务器 添加 编辑 移除 登录 退出 oauth 网关 连接器 令牌 撤销",
   "152ac21fae301582": "导入 mcp 服务器 claude codex grok cursor kiro antigravity 配置",
   "9218dce2812c9f0d": "允许 禁用 启用 打开 操控 预览 工具 智能体会话 项目 覆盖",
@@ -21935,8 +22094,24 @@
   "f98a3eced4876b0c": "娱乐与生活",
   "99787fcc8906b220": "表情",
   "9f218771174cc38d": "字母图标",
-  "d181b3bad4079daa": [["count", "plural", { "other": ["已撰写 ", ["count"], " 份 T3 反馈"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"] }]],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已撰写 ", ["count"], " 份 T3 反馈"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试撰写 ", ["count"], " 份 T3 反馈"]
+      }
+    ]
+  ],
   "99d5c1ebf7b55fa5": [
     [
       "status",
@@ -21951,8 +22126,24 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [["count", "plural", { "other": ["已搜索 T3 工具 ", ["count"], " 次"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "other": ["尝试搜索 T3 工具 ", ["count"], " 次"] }]],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已搜索 T3 工具 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试搜索 T3 工具 ", ["count"], " 次"]
+      }
+    ]
+  ],
   "0bbbf11cb77ddc50": [
     [
       "status",
@@ -22026,8 +22217,22 @@
   "a0a40e4f3b7652dd": [["label"], "条目"],
   "6bfbb7478e35f0f6": "词典",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": ["（经由 ", { "i": 3, "v": "v" }, "）"] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        "（经由 ",
+        {
+          "i": 3,
+          "v": "v"
+        },
+        "）"
+      ]
+    }
   ],
   "1d39176684bf17b3": "无法插入技能说明。请选择完整且可读的本地技能文件。",
   "215ec8bfe5df602c": "仍在把技能说明插入这条消息。",

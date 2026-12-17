@@ -2141,7 +2141,10 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
                         reasoningEffort: effort,
                         runtimePolicy: turnInput.runtimePolicy,
                       }) +
-                      (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : ""),
+                      (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : "") +
+                      ((turnInput.globalInstructions ?? input.globalInstructions)
+                        ? `\n\n${(turnInput.globalInstructions ?? input.globalInstructions)!.trim()}\n`
+                        : ""),
                   },
                   ...parts,
                 ],

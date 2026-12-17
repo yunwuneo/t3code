@@ -194,6 +194,14 @@ jobs:
         with:
           install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
 
+      - name: Ensure Windows PATH for vp
+        shell: bash
+        run: |
+          vp_path="$(command -v vp || true)"
+          if [[ -n "$vp_path" ]]; then
+            cygpath -w "$(dirname "$vp_path")" >> "$GITHUB_PATH"
+          fi
+
       - name: Cache resource monitor
         id: resource_monitor_cache
         uses: actions/cache@v4
@@ -258,7 +266,7 @@ jobs:
           else
             echo "Windows signing disabled (no Azure Trusted Signing secrets configured)."
           fi
-          node scripts/build-desktop-artifact.ts "${args[@]}"
+          vp run dist:desktop:artifact "${args[@]}"
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -310,6 +318,17 @@ jobs:
         with:
           install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
           save-pnpm-store: ${{ matrix.save_pnpm_store }}
+
+      - name: Select Xcode 26+
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcode_app="$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [[ -n "$xcode_app" ]]; then
+            echo "Selecting $xcode_app"
+            sudo xcode-select -s "$xcode_app/Contents/Developer"
+          fi
+          xcodebuild -version
 
       - name: Ensure Rosetta for macOS x64
         if: matrix.arch == 'x64'
@@ -393,7 +412,7 @@ jobs:
           else
             echo "macOS signing disabled (no Apple signing secrets configured)."
           fi
-          node scripts/build-desktop-artifact.ts "${args[@]}"
+          vp run dist:desktop:artifact "${args[@]}"
 
       - name: Upload macOS ${{ matrix.arch }} artifacts
         uses: actions/upload-artifact@v4
@@ -508,7 +527,7 @@ jobs:
     name: Mobile iOS IPA (Unsigned)
     needs: [prepare]
     if: needs.prepare.outputs.build_ios == 'true'
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -530,6 +549,17 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+
+      - name: Select Xcode 26+
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcode_app="$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [[ -n "$xcode_app" ]]; then
+            echo "Selecting $xcode_app"
+            sudo xcode-select -s "$xcode_app/Contents/Developer"
+          fi
+          xcodebuild -version
 
       - name: Expo prebuild iOS
         working-directory: apps/mobile
