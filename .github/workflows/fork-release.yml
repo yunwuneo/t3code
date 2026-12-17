@@ -274,16 +274,18 @@ jobs:
     name: Desktop macOS ${{ matrix.arch }}
     needs: [prepare]
     if: needs.prepare.outputs.build_macos == 'true'
-    runs-on: macos-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: arm64
+            runner: macos-15
             rust_target: aarch64-apple-darwin
             save_pnpm_store: true
           - arch: x64
+            runner: macos-15-intel
             rust_target: x86_64-apple-darwin
             save_pnpm_store: false
     env:
@@ -658,16 +660,20 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
           IS_DRAFT: ${{ needs.prepare.outputs.draft }}
           IS_PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          TARGET_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-upload/* --clobber
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-upload/* --repo "$GH_REPO" --clobber
           else
             flags=(
+              --repo "$GH_REPO"
+              --target "$TARGET_SHA"
               --title "v${VERSION}"
               --generate-notes
             )
